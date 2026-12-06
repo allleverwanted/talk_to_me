@@ -21,6 +21,13 @@ export class Hub {
     this.state = state;
     this.env = env;
     this.sockets = new Map(); // target -> WebSocket
+    // Durable Objects can be evicted from memory between requests
+    // (that's what hibernation is). When this object wakes back up,
+    // repopulate the live-socket map from what Cloudflare kept open.
+    for (const ws of this.state.getWebSockets()) {
+      const tags = this.state.getTags(ws);
+      if (tags[0]) this.sockets.set(tags[0], ws);
+    }
   }
 
   async fetch(request) {
