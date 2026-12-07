@@ -86,7 +86,12 @@ export class Hub {
       const { target, address, args } = body;
       if (!target || !address) return json({ ok: false, error: "need target, address" }, 400);
       const sent = this.sendTo(target, { type: "command", address, args: args || [] });
-      return json({ ok: sent, msg: sent ? `sent ${address}` : `${target} not connected` });
+      return json({
+        ok: sent,
+        msg: sent
+          ? `Sent ${spoken(address)} to ${target}.`
+          : `${target} is not connected right now.`,
+      });
     }
 
     if (url.pathname === "/say" && request.method === "POST") {
@@ -103,13 +108,8 @@ export class Hub {
         const targets = this.connectedTargets();
         const states = (await this.state.storage.get("states")) || {};
         const msg = targets.length
-          ? targets
-              .map((t) => {
-                const s = states[t];
-                return s ? `${t}: ${s.address || s.status || "connected"}` : `${t}: connected`;
-              })
-              .join(", ")
-          : "no targets connected";
+          ? targets.map((t) => statusSentence(t, states[t])).join(" ")
+          : "Nothing is connected right now.";
         return json({ ok: true, matched: true, msg, targets, states });
       }
 
@@ -117,13 +117,16 @@ export class Hub {
       const hit = commands[normalized];
       if (hit) {
         const sent = this.sendTo(hit.target, { type: "command", address: hit.address, args: hit.args });
-        return json({ ok: true, matched: true, msg: `${hit.phrase} -> ${hit.target} ${hit.address}`, sent });
+        const msg = sent
+          ? `Done. Sent ${hit.phrase} to ${hit.target}.`
+          : `I know ${hit.phrase}, but ${hit.target} is not connected right now.`;
+        return json({ ok: true, matched: true, msg, sent, target: hit.target, address: hit.address });
       }
       // No AI yet (Phase 6) — fall back to a note.
       const notes = (await this.state.storage.get("notes")) || [];
       notes.push({ text, at: new Date().toISOString() });
       await this.state.storage.put("notes", notes.slice(-200));
-      return json({ ok: true, matched: false, msg: "saved as note" });
+      return json({ ok: true, matched: false, msg: `That's not a command, so I saved it as a note: ${text}` });
     }
 
     if (url.pathname === "/notes" && request.method === "GET") {
@@ -204,6 +207,29 @@ export class Hub {
       return false;
     }
   }
+}
+
+// "/timer1/start" -> "timer1 start", easier for Siri to read aloud.
+function spoken(address) {
+  return String(address || "").split("/").filter(Boolean).join(" ");
+}
+
+// Local clock time in Brussels, e.g. "14:45".
+function clock(iso) {
+  if (!iso) return "";
+  return new Date(iso).toLocaleTimeString("en-GB", {
+    timeZone: "Europe/Brussels",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function statusSentence(target, s) {
+  if (!s || !s.address) return `${target} is connected.`;
+  const at = s.at ? ` at ${clock(s.at)}` : "";
+  return s.ok === false
+    ? `${target} is connected, but it did not recognise ${spoken(s.address)}${at}.`
+    : `${target} is connected. It last ran ${spoken(s.address)}${at}.`;
 }
 
 function normalize(text) {
