@@ -82,8 +82,28 @@ export class Hub {
       const body = await request.json();
       const text = String(body.text || "").trim();
       if (!text) return json({ ok: false, error: "empty" }, 400);
+      const normalized = normalize(text);
+
+      // "status" / "state" are a special, built-in phrase: not a command
+      // to send to TD, but a question about what's currently connected
+      // and what each target last reported. Works for any client that
+      // calls /say, not just this one Shortcut.
+      if (normalized === "status" || normalized === "state") {
+        const targets = [...this.sockets.keys()];
+        const states = (await this.state.storage.get("states")) || {};
+        const msg = targets.length
+          ? targets
+              .map((t) => {
+                const s = states[t];
+                return s ? `${t}: ${s.address || s.status || "connected"}` : `${t}: connected`;
+              })
+              .join(", ")
+          : "no targets connected";
+        return json({ ok: true, matched: true, msg, targets, states });
+      }
+
       const commands = (await this.state.storage.get("commands")) || {};
-      const hit = commands[normalize(text)];
+      const hit = commands[normalized];
       if (hit) {
         const sent = this.sendTo(hit.target, { type: "command", address: hit.address, args: hit.args });
         return json({ ok: true, matched: true, msg: `${hit.phrase} -> ${hit.target} ${hit.address}`, sent });
@@ -191,8 +211,9 @@ function json(obj, status = 200) {
 
 export default {
   async fetch(request, env) {
-    // One shared Hub instance for the whole account (single room).
-    const id = env.HUB.idFromName("main");
+    // One shared Hub instance for the whole account (single room),
+    // pinned to the EU: it runs and stores its data in EU data centers only.
+    const id = env.HUB.jurisdiction("eu").idFromName("main");
     const stub = env.HUB.get(id);
     return stub.fetch(request);
   },

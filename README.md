@@ -11,18 +11,12 @@ target, and checks a token on every request.
 3. `npx wrangler deploy`
 4. Note the URL it prints, e.g. `https://talk-to-me.<account>.workers.dev`
 
-## EU data location (optional, recommended)
+## EU data location
 
-To pin the Durable Object to EU data centers, in `src/worker.js` replace:
-```js
-const id = env.HUB.idFromName("main");
-```
-with:
-```js
-const id = env.HUB.jurisdiction("eu").idFromName("main");
-```
-This needs a one-time migration step — see Cloudflare's jurisdiction docs before
-switching an already-deployed object.
+The Hub Durable Object is pinned to the EU (`env.HUB.jurisdiction("eu").idFromName("main")`),
+so it runs and stores its data in EU data centers only. An EU object is a separate object from the
+earlier non-EU one: data is not moved. When this was switched (2026-12-07) the saved commands were
+exported with `GET /commands` and posted back with `POST /commands`.
 
 ## Quick test
 
