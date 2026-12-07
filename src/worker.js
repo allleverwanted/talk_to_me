@@ -14,7 +14,9 @@
 //   POST /commands {phrase,target,address,args}   save/update a command
 //   DELETE /commands {phrase}               remove a command
 //   GET  /state?target=lab2-td              latest reported state for a target
+//   GET  /notes                             unmatched speech, newest last
 //   GET  /ws?target=lab2-td&key=...         TD/Max connects here (WebSocket upgrade)
+// Browser calls (control page in /docs) are allowed via CORS; the token still applies.
 
 export class Hub {
   constructor(state, env) {
@@ -49,7 +51,7 @@ export class Hub {
     }
 
     if (!this.authorized(request, url)) {
-      return json({ ok: false, error: "bad key" }, 401);
+      return json({ ok: false, error: "bad key", msg: "The hub token is wrong." }, 401);
     }
 
     if (url.pathname === "/ping") {
@@ -62,7 +64,7 @@ export class Hub {
     }
 
     if (url.pathname === "/commands" && request.method === "POST") {
-      const body = await request.json();
+      const body = await readBody(request);
       const { phrase, target, address, args } = body;
       if (!phrase || !target || !address) {
         return json({ ok: false, error: "need phrase, target, address" }, 400);
@@ -74,7 +76,7 @@ export class Hub {
     }
 
     if (url.pathname === "/commands" && request.method === "DELETE") {
-      const body = await request.json();
+      const body = await readBody(request);
       const commands = (await this.state.storage.get("commands")) || {};
       delete commands[normalize(body.phrase || "")];
       await this.state.storage.put("commands", commands);
@@ -82,7 +84,7 @@ export class Hub {
     }
 
     if (url.pathname === "/command" && request.method === "POST") {
-      const body = await request.json();
+      const body = await readBody(request);
       const { target, address, args } = body;
       if (!target || !address) return json({ ok: false, error: "need target, address" }, 400);
       const sent = this.sendTo(target, { type: "command", address, args: args || [] });
@@ -95,9 +97,9 @@ export class Hub {
     }
 
     if (url.pathname === "/say" && request.method === "POST") {
-      const body = await request.json();
+      const body = await readBody(request);
       const text = String(body.text || "").trim();
-      if (!text) return json({ ok: false, error: "empty" }, 400);
+      if (!text) return json({ ok: false, error: "empty", msg: "I didn't hear anything." }, 400);
       const normalized = normalize(text);
 
       // "status" / "state" are a special, built-in phrase: not a command
@@ -161,7 +163,7 @@ export class Hub {
       return json({ ok: false, error: "expected websocket" }, 400);
     }
     if (!this.authorized(request, url)) {
-      return json({ ok: false, error: "bad key" }, 401);
+      return json({ ok: false, error: "bad key", msg: "The hub token is wrong." }, 401);
     }
     const target = url.searchParams.get("target");
     if (!target) return json({ ok: false, error: "missing target" }, 400);
@@ -240,6 +242,21 @@ function statusSentence(target, s) {
     : `${target} is connected. It last ran ${spoken(s.address)}${at}.`;
 }
 
+// Read a request body without ever crashing. Accepts proper JSON, JSON
+// typed with curly quotes (macOS changes " into “ ” in Shortcuts text
+// fields), or plain text, which is taken as {"text": ...}.
+async function readBody(request) {
+  const raw = (await request.text()).trim();
+  if (!raw) return {};
+  const straight = raw.replace(/[\u201C\u201D\u201E\u201F\u2033]/g, '"').replace(/[\u2018\u2019]/g, "'");
+  try {
+    const parsed = JSON.parse(straight);
+    return parsed && typeof parsed === "object" ? parsed : { text: String(parsed) };
+  } catch (_) {
+    return { text: raw };
+  }
+}
+
 function normalize(text) {
   return text
     .toLowerCase()
@@ -250,19 +267,37 @@ function normalize(text) {
     .replace(/\s+/g, " ");
 }
 
+// Lets the control page (on GitHub Pages) call the hub from a browser.
+// Safe to allow any origin: every route still needs the token.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "X-Key, Content-Type",
+  "Access-Control-Max-Age": "86400",
+};
+
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...CORS },
   });
 }
 
 export default {
   async fetch(request, env) {
+    // Browser preflight for the control page: answer before the hub.
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: CORS });
+    }
     // One shared Hub instance for the whole account (single room),
     // pinned to the EU: it runs and stores its data in EU data centers only.
     const id = env.HUB.jurisdiction("eu").idFromName("main");
     const stub = env.HUB.get(id);
-    return stub.fetch(request);
+    try {
+      return await stub.fetch(request);
+    } catch (err) {
+      // Always answer in JSON, so a Shortcut can still read "msg".
+      return json({ ok: false, msg: `Sorry, the hub hit an error: ${err.message}` }, 500);
+    }
   },
 };

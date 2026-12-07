@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Talk to me</title>
+<style>
+  :root {
+    --bg: #111214; --panel: #1b1d21; --line: #2a2d33; --text: #eceef1;
+    --muted: #8c929c; --accent: #7c5cff; --ok: #3ccf8e; --warn: #f0b443; --bad: #ff5d5d;
+    --r: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px 48px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 18px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 26px 0 10px; font-weight: 600; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input, select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; font: inherit; min-width: 0; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer;
+    background: var(--line); color: var(--text); }
+  button.primary { background: var(--accent); color: #fff; font-weight: 600; }
+  button.ghost { background: transparent; color: var(--muted); padding: 6px 8px; }
+  button:active { transform: scale(0.98); }
+  .grow { flex: 1 1 160px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 10px;
+    border-radius: 999px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+  .targets { display: grid; gap: 8px; }
+  .target { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .target b { font-weight: 600; }
+  .target span { color: var(--muted); font-size: 13px; text-align: right; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .cmd { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+    text-align: left; padding: 16px 14px; min-height: 84px; background: var(--bg); border: 1px solid var(--line); }
+  .cmd .name { font-size: 18px; font-weight: 600; }
+  .cmd .meta { font-size: 12px; color: var(--muted); word-break: break-all; }
+  .cmd .del { position: absolute; top: 6px; right: 6px; font-size: 16px; line-height: 1; }
+  .cmd.flash { border-color: var(--ok); }
+  .cmd.fail { border-color: var(--bad); }
+  .empty { color: var(--muted); }
+  #toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: #000; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; max-width: 92vw;
+    opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  .notes { display: grid; gap: 8px; max-height: 320px; overflow: auto; }
+  .note { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+  .note time { display: block; color: var(--muted); font-size: 12px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  details summary { cursor: pointer; color: var(--muted); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Talk to me</h1>
+    <span class="pill"><span id="hubDot" class="dot"></span><span id="hubText">not set up</span></span>
+  </header>
+
+  <!-- Setup: shown until a token is saved on this device -->
+  <section id="setup">
+    <div class="row">
+      <input id="hubUrl" class="grow" placeholder="Hub address" autocomplete="off" spellcheck="false">
+      <input id="token" class="grow" type="password" placeholder="Hub token" autocomplete="off">
+      <button class="primary" id="saveSetup">Connect</button>
+    </div>
+    <p class="hint">The token stays in this browser only. It is never part of the page.</p>
+  </section>
+
+  <div id="app" hidden>
+    <h2>Targets</h2>
+    <section><div id="targets" class="targets"><span class="empty">Loading…</span></div></section>
+
+    <h2>Commands</h2>
+    <div id="commands" class="grid"><span class="empty">Loading…</span></div>
+
+    <h2>Say something</h2>
+    <section>
+      <form id="sayForm" class="row">
+        <input id="sayText" class="grow" placeholder="e.g. start" autocomplete="off">
+        <button class="primary">Send</button>
+      </form>
+      <p class="hint">Works like speaking to "Talk to me": a saved phrase runs its command, "status" reports, anything else becomes a note.</p>
+    </section>
+
+    <h2>New command</h2>
+    <section>
+      <form id="addForm">
+        <div class="row">
+          <input id="fPhrase" class="grow" placeholder="Phrase" required autocomplete="off">
+          <input id="fTarget" class="grow" placeholder="Target" list="targetList" required autocomplete="off" spellcheck="false">
+          <datalist id="targetList"></datalist>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input id="fAddress" class="grow" placeholder="Address /timer1/…" required autocomplete="off" spellcheck="false">
+          <input id="fValue" class="grow" placeholder="Value (optional)" autocomplete="off">
+          <button class="primary">Save</button>
+        </div>
+      </form>
+      <p class="hint">Empty value = pulse, or flip a toggle. Address = the tag on a COMP in TD plus the parameter name. Saving a phrase that already exists replaces it.</p>
+    </section>
+
+    <h2>Notes</h2>
+    <section><div id="notes" class="notes"><span class="empty">Loading…</span></div></section>
+
+    <h2>Device</h2>
+    <section>
+      <details>
+        <summary>Hub settings</summary>
+        <p class="hint" id="hubShown"></p>
+        <button id="forget">Forget token on this device</button>
+      </details>
+    </section>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+const DEFAULT_HUB = "https://talk-to-me.alllleverwanted.workers.dev";
+const $ = (id) => document.getElementById(id);
+
+// Browser storage can be missing or throw (private mode); keep a fallback in memory.
+const mem = {};
+const store = {
+  get(k) { try { return localStorage.getItem(k) ?? mem[k] ?? null; } catch { return mem[k] ?? null; } },
+  set(k, v) { mem[k] = v; try { localStorage.setItem(k, v); } catch {} },
+  del(k) { delete mem[k]; try { localStorage.removeItem(k); } catch {} },
+};
+
+let hub = store.get("ttm.hub") || DEFAULT_HUB;
+let token = store.get("ttm.token") || "";
+
+async function call(path, method = "GET", body) {
+  const res = await fetch(hub.replace(/\/+$/, "") + path, {
+    method,
+    headers: { "X-Key": token, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let data;
+  try { data = await res.json(); } catch { data = { ok: false, msg: `Hub answered ${res.status}` }; }
+  if (res.status === 401) throw Object.assign(new Error(data.msg || "The hub token is wrong."), { auth: true });
+  return data;
+}
+
+let toastTimer;
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+function hubStatus(ok, text) {
+  $("hubDot").className = "dot " + (ok ? "ok" : "bad");
+  $("hubText").textContent = text;
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function clock(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return sameDay ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                 : d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+// ---------- targets (polled) ----------
+async function loadTargets() {
+  try {
+    const [ping, st] = await Promise.all([call("/ping"), call("/state")]);
+    const live = ping.targets || [];
+    const states = st.state || {};
+    const names = [...new Set([...live, ...Object.keys(states)])].sort();
+    $("targetList").innerHTML = names.map((n) => `<option value="${esc(n)}">`).join("");
+    $("targets").innerHTML = names.length ? names.map((n) => {
+      const s = states[n];
+      const on = live.includes(n);
+      const last = s && s.address
+        ? `${s.ok === false ? "did not recognise" : "last ran"} ${esc(s.address)} · ${clock(s.at)}`
+        : (s && s.at ? `since ${clock(s.at)}` : "");
+      return `<div class="target"><b><span class="dot ${on ? "ok" : "bad"}" style="display:inline-block;margin-right:8px"></span>${esc(n)}</b><span>${on ? "" : "offline · "}${last}</span></div>`;
+    }).join("") : `<span class="empty">Nothing has connected yet.</span>`;
+    hubStatus(true, live.length ? `${live.length} connected` : "hub ok, no targets");
+  } catch (e) {
+    if (e.auth) return authFailed(e.message);
+    hubStatus(false, "hub unreachable");
+  }
+}
+
+// ---------- commands ----------
+async function loadCommands() {
+  const box = $("commands");
+  try {
+    const { commands = {} } = await call("/commands");
+    const list = Object.values(commands).sort((a, b) => a.phrase.localeCompare(b.phrase));
+    if (!list.length) { box.innerHTML = `<span class="empty">No commands yet. Add one below.</span>`; return; }
+    box.innerHTML = list.map((c, i) => `
+      <button class="cmd" data-i="${i}">
+        <span class="name">${esc(c.phrase)}</span>
+        <span class="meta">${esc(c.target)} · ${esc(c.address)}${c.args && c.args.length ? " = " + esc(c.args.join(", ")) : ""}</span>
+        <span class="del ghost" data-del="${i}" title="Delete" role="button" aria-label="Delete ${esc(c.phrase)}">×</span>
+      </button>`).join("");
+    box.querySelectorAll(".cmd").forEach((el) => {
+      el.addEventListener("click", async (ev) => {
+        const c = list[+el.dataset.i];
+        if (ev.target.dataset.del !== undefined) {
+          if (!confirm(`Delete the command "${c.phrase}"?`)) return;
+          await call("/commands", "DELETE", { phrase: c.phrase });
+          toast(`Deleted ${c.phrase}.`);
+          return loadCommands();
+        }
+        const r = await call("/command", "POST", { target: c.target, address: c.address, args: c.args || [] });
+        el.classList.add(r.ok ? "flash" : "fail");
+        setTimeout(() => el.classList.remove("flash", "fail"), 700);
+        toast(r.msg || (r.ok ? "Sent." : "Not sent."));
+        setTimeout(loadTargets, 400);
+      });
+    });
+  } catch (e) {
+    if (e.auth) return authFailed(e.message);
+    box.innerHTML = `<span class="empty">Could not load commands.</span>`;
+  }
+}
+
+// ---------- notes ----------
+async function loadNotes() {
+  try {
+    const { notes = [] } = await call("/notes");
+    $("notes").innerHTML = notes.length
+      ? notes.slice().reverse().map((n) => `<div class="note"><time>${clock(n.at)}</time>${esc(n.text)}</div>`).join("")
+      : `<span class="empty">No notes yet.</span>`;
+  } catch (e) {
+    if (e.auth) return authFailed(e.message);
+  }
+}
+
+// value field: number if it looks like one, else text; empty = no args
+function parseValue(v) {
+  v = v.trim();
+  if (!v) return [];
+  if (/^(true|false)$/i.test(v)) return [v.toLowerCase() === "true"];
+  return [/^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v];
+}
+
+$("addForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  let address = $("fAddress").value.trim();
+  if (!address.startsWith("/")) address = "/" + address;
+  const r = await call("/commands", "POST", {
+    phrase: $("fPhrase").value.trim(),
+    target: $("fTarget").value.trim(),
+    address,
+    args: parseValue($("fValue").value),
+  });
+  toast(r.ok ? `Saved. Say "${$("fPhrase").value.trim()}" to run it.` : (r.error || "Could not save."));
+  if (r.ok) { $("addForm").reset(); loadCommands(); }
+});
+
+$("sayForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const text = $("sayText").value.trim();
+  if (!text) return;
+  const r = await call("/say", "POST", { text });
+  toast(r.msg || "Sent.");
+  $("sayText").value = "";
+  if (r.matched === false) loadNotes();
+  setTimeout(loadTargets, 400);
+});
+
+// ---------- setup ----------
+function authFailed(msg) {
+  hubStatus(false, "token wrong");
+  toast(msg);
+  showSetup();
+}
+
+function showSetup() {
+  $("setup").hidden = false;
+  $("app").hidden = true;
+  $("hubUrl").value = hub;
+}
+
+let poll;
+function start() {
+  $("setup").hidden = true;
+  $("app").hidden = false;
+  $("hubShown").textContent = hub;
+  loadTargets(); loadCommands(); loadNotes();
+  clearInterval(poll);
+  poll = setInterval(() => { if (!document.hidden) loadTargets(); }, 3000);
+}
+
+$("saveSetup").addEventListener("click", () => {
+  hub = $("hubUrl").value.trim() || DEFAULT_HUB;
+  token = $("token").value.trim();
+  if (!token) return toast("Paste the hub token first.");
+  store.set("ttm.hub", hub);
+  store.set("ttm.token", token);
+  $("token").value = "";
+  start();
+});
+
+$("forget").addEventListener("click", () => {
+  store.del("ttm.token");
+  token = "";
+  clearInterval(poll);
+  hubStatus(false, "not set up");
+  showSetup();
+});
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden && token) { loadTargets(); loadNotes(); } });
+
+if (token) start(); else showSetup();
+</script>
+</body>
+</html>
