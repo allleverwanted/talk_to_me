@@ -20,14 +20,25 @@ export class Hub {
   constructor(state, env) {
     this.state = state;
     this.env = env;
-    this.sockets = new Map(); // target -> WebSocket
-    // Durable Objects can be evicted from memory between requests
-    // (that's what hibernation is). When this object wakes back up,
-    // repopulate the live-socket map from what Cloudflare kept open.
+    // No in-memory socket list: Cloudflare already keeps every open
+    // socket, tagged with its target name, across hibernation. Asking it
+    // directly (getWebSockets(tag)) can't go stale.
+  }
+
+  // The live socket for a target, or null. Only ever one per target,
+  // because a new connection closes the older ones (see handleSocketUpgrade).
+  socketFor(target) {
+    const list = this.state.getWebSockets(target);
+    return list.length ? list[list.length - 1] : null;
+  }
+
+  connectedTargets() {
+    const names = new Set();
     for (const ws of this.state.getWebSockets()) {
-      const tags = this.state.getTags(ws);
-      if (tags[0]) this.sockets.set(tags[0], ws);
+      const tag = this.state.getTags(ws)[0];
+      if (tag) names.add(tag);
     }
+    return [...names];
   }
 
   async fetch(request) {
@@ -42,7 +53,7 @@ export class Hub {
     }
 
     if (url.pathname === "/ping") {
-      return json({ ok: true, msg: "ok", targets: [...this.sockets.keys()] });
+      return json({ ok: true, msg: "ok", targets: this.connectedTargets() });
     }
 
     if (url.pathname === "/commands" && request.method === "GET") {
@@ -89,7 +100,7 @@ export class Hub {
       // and what each target last reported. Works for any client that
       // calls /say, not just this one Shortcut.
       if (normalized === "status" || normalized === "state") {
-        const targets = [...this.sockets.keys()];
+        const targets = this.connectedTargets();
         const states = (await this.state.storage.get("states")) || {};
         const msg = targets.length
           ? targets
@@ -147,8 +158,14 @@ export class Hub {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
 
+    // TD reconnects by itself after sleep, a network change or a restart.
+    // The old connection is often not closed cleanly, so Cloudflare still
+    // thinks it is open. Close it, or commands may go to that dead socket.
+    for (const old of this.state.getWebSockets(target)) {
+      try { old.close(1000, "replaced by new connection"); } catch (_) {}
+    }
+
     this.state.acceptWebSocket(server, [target]); // hibernatable
-    this.sockets.set(target, server);
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -169,24 +186,21 @@ export class Hub {
     }
   }
 
-  async webSocketClose(ws) {
-    const tags = this.state.getTags(ws);
-    if (tags[0]) this.sockets.delete(tags[0]);
+  async webSocketClose(ws, code, reason) {
+    try { ws.close(code, reason); } catch (_) {}
   }
 
   async webSocketError(ws) {
-    const tags = this.state.getTags(ws);
-    if (tags[0]) this.sockets.delete(tags[0]);
+    try { ws.close(1011, "error"); } catch (_) {}
   }
 
   sendTo(target, payload) {
-    const ws = this.sockets.get(target);
+    const ws = this.socketFor(target);
     if (!ws) return false;
     try {
       ws.send(JSON.stringify(payload));
       return true;
     } catch (_) {
-      this.sockets.delete(target);
       return false;
     }
   }
