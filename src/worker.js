@@ -137,7 +137,15 @@ export class Hub {
     if (url.pathname === "/state" && request.method === "GET") {
       const target = url.searchParams.get("target");
       const states = (await this.state.storage.get("states")) || {};
-      return json({ ok: true, state: target ? states[target] || null : states });
+      const live = this.connectedTargets();
+      const describe = (t) =>
+        live.includes(t) ? statusSentence(t, states[t]) : `${t} is not connected right now.`;
+      const msg = target
+        ? describe(target)
+        : live.length
+          ? live.map(describe).join(" ")
+          : "Nothing is connected right now.";
+      return json({ ok: true, msg, state: target ? states[target] || null : states });
     }
 
     return json({ ok: false, error: "unknown path" }, 404);
