@@ -16,9 +16,11 @@
 //   GET  /state?target=lab2-td              latest reported state for a target
 //   GET  /notes                             unmatched speech, newest last
 //   GET  /ws?target=lab2-td&key=...         TD/Max connects here (WebSocket upgrade)
+//   POST /create {target,comp,name,label,kind,min,max,def,opts,link}   ask TD to make a parameter
+//   POST /describe {target,comp}            ask TD what is inside a COMP (answer goes to pages)
 //   GET  /ws?role=page&key=...              a control page connects here: it sends
-//        {type:"command",target,address,args} and gets every "state" and "values"
-//        message the targets send, passed straight through (values are not stored)
+//        {type:"command"|"create"|"describe", target, ...} and gets every "state",
+//        "values", "inner" and "result" message the targets send (only state is stored)
 // Browser calls (control page in /docs) are allowed via CORS; the token still applies.
 
 export class Hub {
@@ -90,13 +92,23 @@ export class Hub {
       const body = await readBody(request);
       const { target, address, args } = body;
       if (!target || !address) return json({ ok: false, error: "need target, address" }, 400);
-      const sent = this.sendTo(target, { type: "command", address, args: args || [] });
+      const sent = this.sendTo(target, commandFor(body, false));
       return json({
         ok: sent,
         msg: sent
           ? `Sent ${spoken(address)} to ${target}.`
           : `${target} is not connected right now.`,
       });
+    }
+
+    // Ask a target to make a parameter (create) or to list what is inside a COMP (describe).
+    // TD answers on its socket with "result" / "inner", which go to the open pages.
+    if ((url.pathname === "/create" || url.pathname === "/describe") && request.method === "POST") {
+      const body = await readBody(request);
+      const payload = url.pathname === "/create" ? createFor(body) : describeFor(body);
+      if (!body.target || !payload) return json({ ok: false, error: "need target and comp (create: name, kind)" }, 400);
+      const sent = this.sendTo(body.target, payload);
+      return json({ ok: sent, msg: sent ? `Asked ${body.target}.` : `${body.target} is not connected right now.` });
     }
 
     if (url.pathname === "/say" && request.method === "POST") {
@@ -198,11 +210,15 @@ export class Hub {
     try {
       const data = JSON.parse(message);
       if (target === PAGE) {
-        // A control page moving a control: straight to the target, nothing stored.
-        if (data.type === "command" && data.target && data.target !== PAGE && data.address) {
-          const sent = this.sendTo(data.target, { type: "command", address: data.address, args: data.args || [], live: 1 });
-          if (!sent) ws.send(JSON.stringify({ type: "offline", target: data.target }));
-        }
+        // A control page: straight to the target, nothing stored.
+        if (!data.target || data.target === PAGE) return;
+        const payload =
+          data.type === "command" && data.address ? commandFor(data, true)
+          : data.type === "create" ? createFor(data)
+          : data.type === "describe" ? describeFor(data)
+          : null;
+        if (!payload) return;
+        if (!this.sendTo(data.target, payload)) ws.send(JSON.stringify({ type: "offline", target: data.target }));
         return;
       }
       if (data.type === "state") {
@@ -213,6 +229,10 @@ export class Hub {
         this.toPages({ type: "state", target, state: states[target] });
       } else if (data.type === "values") {
         this.toPages({ type: "values", target, values: data.values || {} });
+      } else if (data.type === "inner") {
+        this.toPages({ type: "inner", target, comp: data.comp, ops: data.ops || {} });
+      } else if (data.type === "result") {
+        this.toPages({ type: "result", target, ok: !!data.ok, error: data.error, msg: data.msg });
       }
     } catch (_) {
       // ignore malformed messages
@@ -244,6 +264,30 @@ export class Hub {
       return false;
     }
   }
+}
+
+const KINDS = ["toggle", "slider", "menu", "button"];
+
+// What goes to TD for a command; kind (what the page meant) only when it is a known one.
+function commandFor(d, live) {
+  const out = { type: "command", address: d.address, args: Array.isArray(d.args) ? d.args : d.args == null ? [] : [d.args] };
+  if (live) out.live = 1;
+  if (KINDS.includes(d.kind)) out.kind = d.kind;
+  return out;
+}
+
+// A create request with only the fields TD reads; null when comp, name or kind is missing.
+function createFor(d) {
+  if (!d.comp || !d.name || !KINDS.includes(d.kind)) return null;
+  const out = { type: "create", comp: String(d.comp), name: String(d.name), label: String(d.label || d.name), kind: d.kind };
+  for (const k of ["min", "max", "def"]) if (typeof d[k] === "number") out[k] = d[k];
+  if (Array.isArray(d.opts)) out.opts = d.opts.map(String);
+  if (d.link) out.link = String(d.link);
+  return out;
+}
+
+function describeFor(d) {
+  return d.comp ? { type: "describe", comp: String(d.comp) } : null;
 }
 
 // Tag for control-page sockets; never a target name.
