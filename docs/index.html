@@ -119,6 +119,8 @@ details.fold > summary:hover::before { color:var(--ink); }
 .ctl:last-of-type { border-bottom:0; }
 .ctl .lab { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .ctl .val { color:var(--mute); font-size:14px; }
+.ctl.text-row .lab { flex:0 0 auto; }
+.ctl .txt { flex:1 1 auto; text-align:right; color:var(--ctl); padding:6px 0; }
 .ctl .del { display:none; position:absolute; right:-6px; top:4px; width:32px; height:32px; color:var(--mute); font-size:18px; }
 .edit-on .ctl .del { display:block; }
 .edit-on .ctl { padding-right:28px; }
@@ -576,7 +578,7 @@ function tdControls(target, id, spec, body) {
     row.appendChild(ws); row.dataset.search = pulses.map((p) => p.l + " " + base + p.n).join(" "); body.appendChild(row);
   }
   const rest = pars.filter((p) => p.s !== "pulse");
-  const rank = (p) => (p.ro ? 9 : { toggle:1, float:2, int:2, menu:3, strmenu:3 }[p.s] ?? 8);
+  const rank = (p) => (p.ro ? 9 : { toggle:1, float:2, int:2, menu:3, strmenu:3, str:4 }[p.s] ?? 8);
   rest.sort((a, b) => rank(a) - rank(b)).forEach((p) => {
     const addr = base + p.n, v0 = tdValue(target, addr);
     let ctl = null, row;
@@ -584,7 +586,8 @@ function tdControls(target, id, spec, body) {
     else if (p.s === "toggle") ctl = { k:"toggle", target, addr, label:p.l, v:v0 ? 1 : 0, help:p.h };
     else if (p.s === "float" || p.s === "int") ctl = { k:"slider", target, addr, label:p.l, min:p.min ?? 0, max:p.max ?? 1, def:p.def ?? p.min ?? 0, v:typeof v0 === "number" ? v0 : p.def ?? 0, help:p.h };
     else if (p.s === "menu" || p.s === "strmenu") ctl = { k:"menu", target, addr, label:p.l, opts:p.opts || [], labels:p.labels, v:Math.max(0, (p.opts || []).indexOf(String(v0))), help:p.h };
-    else return;   // free text: not yet
+    else if (p.s === "str") ctl = { k:"text", target, addr, label:p.l, v:v0 == null ? "" : String(v0), help:p.h };
+    else return;
     if (ctl) row = renderCtl(ctl);
     if (p.unlinked) { row.classList.add("unlinked"); row.title = "Made from this page, not linked to anything in TD yet"; }
     tdBinds.push({ target, addr, row, ctl });
@@ -631,6 +634,16 @@ function renderCtl(ctl, onDel) {
       b.onclick = () => { if (editing()) return; ctl.v = ctl.v ? 0 : 1; ctl.touched = performance.now(); b.classList.toggle("on", !!ctl.v); saveLayout(); send(target, addr, [ctl.v], row, null, false, "toggle"); };
       row._sync = (v) => { ctl.v = v ? 1 : 0; b.classList.toggle("on", !!ctl.v); };
       row.appendChild(b); break;
+    }
+    case "text": {
+      // Free text (text to screen and the like): sent on Enter or when leaving the field, never while typing
+      row = ctlRow("text-row"); row.innerHTML = `${lab(ctl.label)}<input class="txt" autocomplete="off" spellcheck="false" enterkeyhint="send">`;
+      const inp = $("input", row); inp.value = ctl.v || ""; inp.title = addr + " · Enter sends";
+      const commit = () => { if (editing() || inp.value === ctl.v) return; ctl.v = inp.value; ctl.touched = performance.now(); saveLayout(); send(target, addr, [ctl.v], row, null, false, "text"); };
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); commit(); inp.blur(); } if (e.key === "Escape") { inp.value = ctl.v; inp.blur(); } });
+      inp.addEventListener("blur", commit);
+      row._sync = (v) => { if (document.activeElement === inp) return; ctl.v = v == null ? "" : String(v); inp.value = ctl.v; };
+      break;
     }
     case "menu": {
       row = ctlRow("menu-row"); row.innerHTML = `<span class="lab" style="flex:0 0 auto">${esc(ctl.label)}</span>`;
