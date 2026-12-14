@@ -162,6 +162,14 @@ details.fold > summary:hover::before { color:var(--ink); }
 .track .def { position:absolute; top:9px; width:1px; height:8px; background:var(--mute); }
 /* readouts from TD: grey, never blue; a bar for values from 0 to 1 */
 .readout .val { color:var(--ink); }
+/* a parameter TD made from this page and nobody has wired up yet: red, black text, until it is linked in TD */
+.ctl.unlinked { background:var(--bad); color:#000; padding:0 8px; border-bottom-color:#000; }
+.ctl.unlinked :is(.lab,.val,.word,.tog,.menu-w button,.ack) { color:#000; }
+.ctl.unlinked .track::before { background:rgba(0,0,0,.45); }
+.ctl.unlinked .track :is(.fill,.knob) { background:#000; }
+.ctl.unlinked .tog .dot { border-color:#000; }
+.ctl.unlinked .tog.on .dot { background:#000; }
+.make-note { font-size:14px; margin:0 0 8px; }
 .bar { position:relative; flex:0 0 45%; height:12px; }
 .bar::before { content:""; position:absolute; left:0; right:0; top:6px; height:1px; background:var(--rule); }
 .bar span { position:absolute; left:0; top:4px; height:5px; background:var(--mute); }
@@ -377,36 +385,57 @@ function openLive() {
   ws.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
     if (m.type === "values" && m.target) { const st = states[m.target] || (states[m.target] = {}); st.values = Object.assign({}, st.values, m.values); tdSync(); }
-    else if (m.type === "state" && m.target) { states[m.target] = m.state; refreshViews(true); }
+    else if (m.type === "state" && m.target) {
+      states[m.target] = m.state; refreshViews(true);
+      if (draft.awaiting && currentPage() === "build" && inTD(draft.target, draft.comp, draft.par)) { draft.awaiting = false; renderFlow(); }
+    }
+    else if (m.type === "inner" && m.target) { inner[m.target + " " + m.comp] = m.ops || {}; if (currentPage() === "build") renderFlow(); }
+    else if (m.type === "result") {
+      const text = m.msg || (m.ok ? "Done." : m.error || "TD said no.");
+      addLog(m.ok ? "in" : "err", `${m.ok ? "←" : "×"} ${m.target} ${text}`); toast(text);
+      if (!m.ok && draft.awaiting) { draft.awaiting = false; if (currentPage() === "build") renderFlow(); }
+    }
+    else if (m.type === "offline") toast(`${m.target} is not connected right now.`);
   };
   ws.onclose = () => { if (pageWs !== ws) return; pageWs = null; if (token) setTimeout(openLive, Math.min(10000, 1000 * 2 ** wsRetry++)); };
+}
+// Ask TD something (create, describe): over the live line, else by request. TD's answer comes back on the line.
+const inner = {};   // "target comp" -> children of that COMP and their parameters, as TD described them
+async function askTD(payload) {
+  addLog("out", `→ ${payload.target} ${payload.type} ${JSON.stringify(payload)}`);
+  if (liveOpen()) { pageWs.send(JSON.stringify(payload)); return true; }
+  try {
+    const r = await call("/" + payload.type, "POST", payload);
+    toast(r.ok ? `${r.msg} Reload to see the answer.` : r.msg || r.error || "Not sent.");
+    return r.ok;
+  } catch (e) { if (e.auth) authFailed(e.message); else toast("Hub unreachable."); return false; }
 }
 function closeLive() { const ws = pageWs; pageWs = null; if (ws) ws.close(); }
 // While dragging: over the live line at most every 33 ms; without it one request in flight at a time.
 // Either way the newest value goes next, so TD gets values in order and ends on the last one.
 const streams = {};
-function sendLatest(target, addr, args, rowEl) {
+function sendLatest(target, addr, args, rowEl, kind = "slider") {
   const k = target + " " + addr, s = streams[k] || (streams[k] = {});
   s.next = args;
   if (liveOpen()) {
     if (s.timer) return;
     const flush = () => { s.timer = null; if (!s.next || !liveOpen()) return;
-      pageWs.send(JSON.stringify({ type:"command", target, address:addr, args:s.next })); s.last = s.next; s.next = null; s.timer = setTimeout(flush, 33); };
+      pageWs.send(JSON.stringify({ type:"command", target, address:addr, args:s.next, kind })); s.last = s.next; s.next = null; s.timer = setTimeout(flush, 33); };
     return flush();
   }
   if (s.busy) return;
   (async () => {
     s.busy = true;
-    while (s.next) { const a = s.next; s.next = null; await send(target, addr, a, rowEl, null, true); }
+    while (s.next) { const a = s.next; s.next = null; await send(target, addr, a, rowEl, null, true, kind); }
     s.busy = false;
   })();
 }
-async function send(target, addr, args, rowEl, wordEl, quiet) {
+async function send(target, addr, args, rowEl, wordEl, quiet, kind) {
   if (editing()) return;
   addLog("out", `→ ${target} ${JSON.stringify({ address:addr, args })}`);
   const t0 = performance.now();
   try {
-    const r = await call("/command", "POST", { target, address:addr, args });
+    const r = await call("/command", "POST", { target, address:addr, args, ...(kind ? { kind } : {}) });
     const ms = Math.round(performance.now() - t0);
     addLog(r.ok ? "in" : "err", `${r.ok ? "←" : "×"} ${target} ${r.msg || (r.ok ? "sent" : "not sent")} · ${ms} ms`);
     if (rowEl) ack(rowEl, r.ok ? "sent" : "offline", !r.ok);
@@ -510,7 +539,7 @@ function tdControls(target, id, spec, body) {
   if (pulses.length) {
     const row = ctlRow(); const ws = document.createElement("div"); ws.className = "words";
     pulses.forEach((p) => { const b = document.createElement("button"); b.className = "word"; b.textContent = p.l; b.title = p.h || base + p.n;
-      b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target, base + p.n, [], row, b); }; ws.appendChild(b); });
+      b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target, base + p.n, [], row, b, false, "button"); }; ws.appendChild(b); });
     row.appendChild(ws); row.dataset.search = pulses.map((p) => p.l + " " + base + p.n).join(" "); body.appendChild(row);
   }
   const rest = pars.filter((p) => p.s !== "pulse");
@@ -524,6 +553,7 @@ function tdControls(target, id, spec, body) {
     else if (p.s === "menu" || p.s === "strmenu") ctl = { k:"menu", target, addr, label:p.l, opts:p.opts || [], labels:p.labels, v:Math.max(0, (p.opts || []).indexOf(String(v0))), help:p.h };
     else return;   // free text: not yet
     if (ctl) row = renderCtl(ctl);
+    if (p.unlinked) { row.classList.add("unlinked"); row.title = "Made from this page, not linked to anything in TD yet"; }
     tdBinds.push({ target, addr, row, ctl });
     body.appendChild(row);
   });
@@ -559,13 +589,13 @@ function renderCtl(ctl, onDel) {
     case "button": {
       row = ctlRow(); const ws = document.createElement("div"); ws.className = "words";
       const b = document.createElement("button"); b.className = "word"; b.textContent = ctl.label; b.title = addr + argText(ctl.args);
-      b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target, addr, ctl.args || [], row, b); };
+      b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target, addr, ctl.args || [], row, b, false, "button"); };
       ws.appendChild(b); row.appendChild(ws); break;
     }
     case "toggle": {
       row = ctlRow(); const b = document.createElement("button"); b.className = "tog" + (ctl.v ? " on" : "");
       b.innerHTML = `<span class="dot"></span>${lab(ctl.label)}`; b.title = addr;
-      b.onclick = () => { if (editing()) return; ctl.v = ctl.v ? 0 : 1; ctl.touched = performance.now(); b.classList.toggle("on", !!ctl.v); saveLayout(); send(target, addr, [ctl.v], row); };
+      b.onclick = () => { if (editing()) return; ctl.v = ctl.v ? 0 : 1; ctl.touched = performance.now(); b.classList.toggle("on", !!ctl.v); saveLayout(); send(target, addr, [ctl.v], row, null, false, "toggle"); };
       row._sync = (v) => { ctl.v = v ? 1 : 0; b.classList.toggle("on", !!ctl.v); };
       row.appendChild(b); break;
     }
@@ -573,7 +603,7 @@ function renderCtl(ctl, onDel) {
       row = ctlRow("menu-row"); row.innerHTML = `<span class="lab" style="flex:0 0 auto">${esc(ctl.label)}</span>`;
       const m = document.createElement("div"); m.className = "menu-w";
       ctl.opts.forEach((o, i) => { const b = document.createElement("button"); b.textContent = (ctl.labels && ctl.labels[i]) || o; b.classList.toggle("on", i === ctl.v);
-        b.onclick = () => { if (editing()) return; ctl.v = i; ctl.touched = performance.now(); saveLayout(); $$("button", m).forEach((x, j) => x.classList.toggle("on", j === i)); send(target, addr, [o], row); }; m.appendChild(b); });
+        b.onclick = () => { if (editing()) return; ctl.v = i; ctl.touched = performance.now(); saveLayout(); $$("button", m).forEach((x, j) => x.classList.toggle("on", j === i)); send(target, addr, [o], row, null, false, "menu"); }; m.appendChild(b); });
       row._sync = (v) => { const i = ctl.opts.indexOf(String(v)); if (i < 0) return; ctl.v = i; $$("button", m).forEach((x, j) => x.classList.toggle("on", j === i)); };
       row.appendChild(m); break;
     }
@@ -690,6 +720,18 @@ function knownComps(target) {
   Object.keys((states[target] || {}).comps || {}).forEach((id) => ids.add(id));
   return [...ids].filter(Boolean).sort();
 }
+const tdPars = (target, comp) => ((((states[target] || {}).comps || {})[comp] || {}).pars || []);
+const inTD = (target, comp, par) => !!par && tdPars(target, comp).some((p) => p.n === par);
+// A parameter name TD accepts: a capital, then lowercase letters and digits
+const tdName = (s) => { const a = String(s || "").replace(/[^A-Za-z0-9]/g, ""); if (!a) return ""; const b = /^[0-9]/.test(a) ? "P" + a : a; return b[0].toUpperCase() + b.slice(1).toLowerCase(); };
+// The control that fits a parameter TD described
+function kindFromSpec(p) {
+  if (p.s === "toggle") return { kind:"toggle" };
+  if (p.s === "pulse") return { kind:"button" };
+  if (p.s === "menu" || p.s === "strmenu") return { kind:"menu", opts:(p.opts || []).join(", ") };
+  if (p.s === "float" || p.s === "int") return { kind:"slider", min:p.min ?? 0, max:p.max ?? 1, def:p.def ?? p.min ?? 0 };
+  return null;
+}
 function knownPars(target, comp) {
   const ps = new Set();
   commands.filter((c) => c.target === target && compOf(c.address) === comp).forEach((c) => ps.add(parOf(c.address)));
@@ -741,8 +783,8 @@ function renderFlow() {
   let s3 = document.createElement("div");
   if (draft.comp) {
     const pars = knownPars(draft.target, draft.comp);
-    s3 = wrap(pars.length ? pick(pars.map((p) => ({ key:p, html:`<span>${esc(p)}</span><span class="t">in use</span>` })), draft.par, (k) => { draft.par = k; draft.label = null; renderFlow(); }) : null,
-      typeIn("or type the parameter name, e.g. start", (v) => { draft.par = v; draft.label = null; renderFlow(); }));
+    s3 = wrap(pars.length ? pick(pars.map((p) => ({ key:p, html:`<span>${esc(p)}</span><span class="t">${inTD(draft.target, draft.comp, p) ? "in TD" : "not in TD"}</span>` })), draft.par, (k) => { draft = { target:draft.target, comp:draft.comp, par:k }; renderFlow(); }) : null,
+      typeIn("or type a parameter name, e.g. active: TD can make it", (v) => { draft = { target:draft.target, comp:draft.comp, par:v.toLowerCase() }; renderFlow(); }));
   }
   step(3, "Parameter", !!draft.par, draft.comp && !draft.par, s3);
   // 4 control
@@ -764,7 +806,11 @@ function renderFlow() {
     $$("input[data-f]", s4).forEach((i) => (i.oninput = () => { draft[i.dataset.f] = i.value; renderPreview(); }));
   }
   step(4, "Control", false, !!draft.par, s4);
-  // 5 try and place
+  // 5 create in TD: only when TD does not have this parameter yet
+  let n5 = 5;
+  const missing = draft.par && (states[draft.target] || {}).comps && !inTD(draft.target, draft.comp, draft.par);
+  if (missing) { step(5, "Create in TD", false, true, makeStep()); n5 = 6; }
+  // try and place
   const s5 = document.createElement("div");
   if (draft.par) {
     s5.innerHTML = `<div class="gcap"><span>Preview: this sends for real, try it</span><span>${esc(draft.target)} /${esc(draft.comp)}/${esc(draft.par)}</span></div><div class="preview-box" id="pv"></div>
@@ -773,8 +819,54 @@ function renderFlow() {
     $("#addLive", s5).onclick = addToLive;
     $("#cancel", s5).onclick = () => { draft = {}; renderFlow(); };
   }
-  step(5, "Try and place", false, !!draft.par, s5);
+  step(n5, "Try and place", false, !!draft.par, s5);
   if (draft.par) renderPreview();
+}
+// TD has no such parameter: make it, linked to a setting inside the COMP, or empty (marked red until wired in TD)
+function makeStep() {
+  const box = document.createElement("div"), name = tdName(draft.par), key = draft.target + " " + draft.comp;
+  const live = model().some((t) => t.name === draft.target && t.live);
+  box.innerHTML = `<p class="make-note">${esc(draft.target)} has no <b>${esc(name || draft.par)}</b> on ${esc(draft.comp)}. ${live ? "Make it there:" : "Connect the target first, then make it."}</p>`;
+  if (!live || !name) return box;
+  box.appendChild(pickFlow([
+    { key:"link", html:`<span>Linked</span><span class="t">drives a setting inside ${esc(draft.comp)}</span>` },
+    { key:"free", html:`<span>Not linked</span><span class="t">empty, red until wired up in TD</span>` }], draft.how, (k) => { draft.how = k; draft.link = null; renderFlow(); }));
+  if (draft.how === "link") {
+    const ops = inner[key];
+    if (!ops) {
+      const b = document.createElement("button"); b.className = "act"; b.textContent = `Look inside ${draft.comp}`;
+      b.onclick = () => { b.disabled = true; b.textContent = "Asking TD…"; askTD({ type:"describe", target:draft.target, comp:draft.comp }); };
+      box.appendChild(b);
+    } else {
+      const items = [];
+      Object.entries(ops).forEach(([child, o]) => (o.pars || []).forEach((p) => { if (kindFromSpec(p)) items.push({ key:child + "/" + p.n, p,
+        html:`<span>${esc(child)} › ${esc(p.l || p.n)}</span><span class="t">${esc(p.s)}</span>` }); }));
+      if (!items.length) box.insertAdjacentHTML("beforeend", `<p class="make-note mute">Nothing inside ${esc(draft.comp)} to link to.</p>`);
+      else box.appendChild(pickFlow(items, draft.link, (k) => { const it = items.find((x) => x.key === k);
+        Object.assign(draft, { link:k }, kindFromSpec(it.p)); renderFlow(); }));
+    }
+  }
+  if (draft.how === "free" || (draft.how === "link" && draft.link)) {
+    const a = document.createElement("div"); a.className = "actions";
+    const b = document.createElement("button"); b.className = "act main"; b.textContent = draft.awaiting ? "Waiting for TD…" : `Create ${name} in TD`; b.disabled = !!draft.awaiting;
+    b.onclick = createInTD; a.appendChild(b); box.appendChild(a);
+  }
+  return box;
+}
+function pickFlow(items, sel, on) {
+  const p = document.createElement("div"); p.className = "pick";
+  items.forEach((it) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = it.html; b.classList.toggle("on", it.key === sel); b.onclick = () => on(it.key); p.appendChild(b); });
+  return p;
+}
+async function createInTD() {
+  const name = tdName(draft.par), num = (v, d) => (v === "" || v == null || isNaN(+v) ? d : +v);
+  const msg = { type:"create", target:draft.target, comp:draft.comp, name, label:draft.label || name, kind:draft.kind || "button" };
+  if (msg.kind === "slider") { msg.min = num(draft.min, 0); msg.max = num(draft.max, 1); msg.def = num(draft.def, msg.min); }
+  if (msg.kind === "menu") msg.opts = String(draft.opts || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (draft.how === "link" && draft.link) msg.link = draft.link;
+  draft.par = name.toLowerCase();   // TD reports it under this name
+  draft.awaiting = await askTD(msg) && liveOpen();
+  renderFlow();
 }
 function renderPreview() {
   const pv = $("#pv"); if (!pv) return; pv.innerHTML = "";
