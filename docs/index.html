@@ -160,6 +160,11 @@ details.fold > summary:hover::before { color:var(--ink); }
 .track .fill { position:absolute; left:0; top:12px; height:2px; margin-top:-0.5px; background:var(--ctl); }
 .track .knob { position:absolute; top:7px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:var(--ctl); }
 .track .def { position:absolute; top:9px; width:1px; height:8px; background:var(--mute); }
+/* readouts from TD: grey, never blue; a bar for values from 0 to 1 */
+.readout .val { color:var(--ink); }
+.bar { position:relative; flex:0 0 45%; height:12px; }
+.bar::before { content:""; position:absolute; left:0; right:0; top:6px; height:1px; background:var(--rule); }
+.bar span { position:absolute; left:0; top:4px; height:5px; background:var(--mute); }
 
 /* pinned phrases strip */
 .pinned { display:flex; flex-wrap:wrap; gap:0 22px; margin:4px 0 0; }
@@ -401,6 +406,9 @@ function model() {
     const comp = (id) => { if (!comps.has(id)) comps.set(id, { id, phrases:[], ctls:[] }); return comps.get(id); };
     commands.filter((c) => c.target === name).forEach((c) => comp(compOf(c.address)).phrases.push(c));
     layout.controls.filter((c) => c.target === name).forEach((c) => comp(compOf(c.addr)).ctls.push(c));
+    // components TD reports itself: every COMP with a Talk to me Address, with its parameters
+    const td = (states[name] && states[name].comps) || {};
+    Object.entries(td).forEach(([id, spec]) => { comp(id).td = spec; });
     const order = layout.order[name] || [];
     const list = [...comps.values()].sort((a, b) => {
       const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
@@ -409,7 +417,83 @@ function model() {
     return { name, live:live.includes(name), state:states[name], comps:list };
   });
 }
-const groupOf = (target, comp) => layout.groups[target + "/" + comp] || "plain";
+// The group: chosen in Edit, otherwise the catalogue group nearest the COMP's node colour in TD.
+const GROUP_HEX = { sensing:"#00ff00", spatial:"#1e00a0", calc:"#8f80d0", "360":"#00e5ff", video:"#fbff00", sound:"#ff1744", audio:"#ff8ba1", sim:"#fffb99", hw:"#ff9100" };
+const rgbOf = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function groupFromColor(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || "")) return "plain";
+  const c = rgbOf(hex);
+  if (Math.max(...c) - Math.min(...c) < 40) return "plain";      // grey: no group
+  let best = "plain", bd = 1e9;
+  for (const [k, h] of Object.entries(GROUP_HEX)) { const d = rgbOf(h).reduce((s, v, i) => s + (v - c[i]) ** 2, 0); if (d < bd) { bd = d; best = k; } }
+  return bd < 120 ** 2 ? best : "plain";
+}
+const groupOf = (target, comp) => layout.groups[target + "/" + comp]
+  || groupFromColor((((states[target] || {}).comps || {})[comp] || {}).color);
+
+// ---------------- values TD reports ----------------
+// TD sends a value only when it changes, at most every 2 s; a running timer is carried forward here in between.
+function tdValue(target, addr) {
+  const s = states[target] || {}, vals = s.values || {};
+  let v = vals[addr];
+  const id = compOf(addr), par = parOf(addr), at = Date.parse(s.at || "");
+  if (typeof v !== "number" || !(par === "progress" || par === "remaining") || vals[`/${id}/status`] !== "running" || !at) return v;
+  const dt = Math.max(0, (Date.now() - at) / 1000), L = vals[`/${id}/length`], sp = vals[`/${id}/speed`] ?? 1, cyc = !!vals[`/${id}/cycle`];
+  if (par === "remaining") { const per = L > 0 && sp > 0 ? L / sp : 0; v -= dt; return cyc && per ? ((v % per) + per) % per : Math.max(0, v); }
+  if (!(L > 0)) return v;
+  v += dt * sp / L;
+  return cyc ? v % 1 : Math.min(1, v);
+}
+let tdBinds = [];   // {target, addr, row, ctl}: what to update when values arrive
+function tdSync() {
+  if (currentPage() !== "live") return;
+  const t = performance.now();
+  for (const b of tdBinds) {
+    const v = tdValue(b.target, b.addr);
+    if (v === undefined || !b.row._sync) continue;
+    if (b.ctl && b.ctl.touched && t - b.ctl.touched < 4000) continue;   // the hand on the control wins
+    b.row._sync(v);
+  }
+}
+const fmtNum = (v, unit) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(unit || Math.abs(v) >= 10 ? 1 : 2)) : String(v ?? "–")) + (unit || "");
+// Readout: grey text, or a bar for a value from 0 to 1
+function readoutRow(target, addr, p) {
+  const row = ctlRow("readout"), isBar = p.s !== "str" && p.min === 0 && p.max === 1;
+  row.innerHTML = `<span class="lab">${esc(p.l)}</span>${isBar ? `<span class="bar"><span></span></span>` : ""}<span class="val num"></span>`;
+  const val = $(".val", row), bar = $(".bar span", row), unit = p.n === "remaining" ? " s" : "";
+  row._sync = (v) => {
+    if (isBar) { const f = Math.max(0, Math.min(1, +v || 0)); bar.style.width = f * 100 + "%"; val.textContent = Math.round(f * 100) + "%"; }
+    else val.textContent = typeof v === "boolean" ? (v ? "on" : "off") : fmtNum(v, unit);
+  };
+  if (p.h) row.title = p.h;
+  row.dataset.search = p.l + " " + addr;
+  return row;
+}
+// Every control TD reports for one component: pulses as one row of words, then switches, sliders, menus, readouts
+function tdControls(target, id, spec, body) {
+  const pars = spec.pars || [], base = "/" + id + "/";
+  const pulses = pars.filter((p) => p.s === "pulse");
+  if (pulses.length) {
+    const row = ctlRow(); const ws = document.createElement("div"); ws.className = "words";
+    pulses.forEach((p) => { const b = document.createElement("button"); b.className = "word"; b.textContent = p.l; b.title = p.h || base + p.n;
+      b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target, base + p.n, [], row, b); }; ws.appendChild(b); });
+    row.appendChild(ws); row.dataset.search = pulses.map((p) => p.l + " " + base + p.n).join(" "); body.appendChild(row);
+  }
+  const rest = pars.filter((p) => p.s !== "pulse");
+  const rank = (p) => (p.ro ? 9 : { toggle:1, float:2, int:2, menu:3, strmenu:3 }[p.s] ?? 8);
+  rest.sort((a, b) => rank(a) - rank(b)).forEach((p) => {
+    const addr = base + p.n, v0 = tdValue(target, addr);
+    let ctl = null, row;
+    if (p.ro) row = readoutRow(target, addr, p);
+    else if (p.s === "toggle") ctl = { k:"toggle", target, addr, label:p.l, v:v0 ? 1 : 0, help:p.h };
+    else if (p.s === "float" || p.s === "int") ctl = { k:"slider", target, addr, label:p.l, min:p.min ?? 0, max:p.max ?? 1, def:p.def ?? p.min ?? 0, v:typeof v0 === "number" ? v0 : p.def ?? 0, help:p.h };
+    else if (p.s === "menu" || p.s === "strmenu") ctl = { k:"menu", target, addr, label:p.l, opts:p.opts || [], labels:p.labels, v:Math.max(0, (p.opts || []).indexOf(String(v0))), help:p.h };
+    else return;   // free text: not yet
+    if (ctl) row = renderCtl(ctl);
+    tdBinds.push({ target, addr, row, ctl });
+    body.appendChild(row);
+  });
+}
 
 // ---------------- controls ----------------
 function ctlRow(cls) { const d = document.createElement("div"); d.className = "ctl " + (cls || ""); return d; }
@@ -447,14 +531,16 @@ function renderCtl(ctl, onDel) {
     case "toggle": {
       row = ctlRow(); const b = document.createElement("button"); b.className = "tog" + (ctl.v ? " on" : "");
       b.innerHTML = `<span class="dot"></span>${lab(ctl.label)}`; b.title = addr;
-      b.onclick = () => { if (editing()) return; ctl.v = ctl.v ? 0 : 1; b.classList.toggle("on", !!ctl.v); saveLayout(); send(target, addr, [ctl.v], row); };
+      b.onclick = () => { if (editing()) return; ctl.v = ctl.v ? 0 : 1; ctl.touched = performance.now(); b.classList.toggle("on", !!ctl.v); saveLayout(); send(target, addr, [ctl.v], row); };
+      row._sync = (v) => { ctl.v = v ? 1 : 0; b.classList.toggle("on", !!ctl.v); };
       row.appendChild(b); break;
     }
     case "menu": {
       row = ctlRow("menu-row"); row.innerHTML = `<span class="lab" style="flex:0 0 auto">${esc(ctl.label)}</span>`;
       const m = document.createElement("div"); m.className = "menu-w";
-      ctl.opts.forEach((o, i) => { const b = document.createElement("button"); b.textContent = o; b.classList.toggle("on", i === ctl.v);
-        b.onclick = () => { if (editing()) return; ctl.v = i; saveLayout(); $$("button", m).forEach((x, j) => x.classList.toggle("on", j === i)); send(target, addr, [o], row); }; m.appendChild(b); });
+      ctl.opts.forEach((o, i) => { const b = document.createElement("button"); b.textContent = (ctl.labels && ctl.labels[i]) || o; b.classList.toggle("on", i === ctl.v);
+        b.onclick = () => { if (editing()) return; ctl.v = i; ctl.touched = performance.now(); saveLayout(); $$("button", m).forEach((x, j) => x.classList.toggle("on", j === i)); send(target, addr, [o], row); }; m.appendChild(b); });
+      row._sync = (v) => { const i = ctl.opts.indexOf(String(v)); if (i < 0) return; ctl.v = i; $$("button", m).forEach((x, j) => x.classList.toggle("on", j === i)); };
       row.appendChild(m); break;
     }
     case "slider": {
@@ -466,16 +552,18 @@ function renderCtl(ctl, onDel) {
       $(".def", tr).style.left = ((ctl.def - ctl.min) / span * 100) + "%";
       const out = () => +(+ctl.v).toFixed(Math.abs(ctl.max - ctl.min) > 10 ? 0 : 3);
       let last = 0;
-      const set = (e) => { ctl.v = ctl.min + Math.max(0, Math.min(1, (e.clientX - tr.getBoundingClientRect().left) / tr.getBoundingClientRect().width)) * (ctl.max - ctl.min); show();
+      const set = (e) => { ctl.touched = performance.now(); ctl.v = ctl.min + Math.max(0, Math.min(1, (e.clientX - tr.getBoundingClientRect().left) / tr.getBoundingClientRect().width)) * (ctl.max - ctl.min); show();
         const n = performance.now(); if (n - last > 120) { last = n; send(target, addr, [out()], row); } };
       tr.addEventListener("pointerdown", (e) => { if (editing()) return; tr.setPointerCapture(e.pointerId); set(e); });
       tr.addEventListener("pointermove", (e) => { if (tr.hasPointerCapture(e.pointerId)) set(e); });
       tr.addEventListener("pointerup", (e) => { if (!tr.hasPointerCapture(e.pointerId)) return; tr.releasePointerCapture(e.pointerId); saveLayout(); send(target, addr, [out()], row); });
-      tr.addEventListener("dblclick", () => { if (editing()) return; ctl.v = ctl.def; show(); saveLayout(); send(target, addr, [out()], row); });
+      tr.addEventListener("dblclick", () => { if (editing()) return; ctl.touched = performance.now(); ctl.v = ctl.def; show(); saveLayout(); send(target, addr, [out()], row); });
+      row._sync = (v) => { if (typeof v === "number") { ctl.v = v; show(); } };
       show(); break;
     }
   }
-  row.dataset.search = [ctl.label, addr, ...(ctl.opts || [])].join(" ");
+  if (ctl.help) row.title = ctl.help;
+  row.dataset.search = [ctl.label, addr, ...(ctl.opts || []), ...(ctl.labels || [])].join(" ");
   if (onDel) row.appendChild(delBtn(onDel));
   return row;
 }
@@ -494,7 +582,7 @@ function targetMeta(t) {
 }
 function renderLive() {
   if (!token) return;
-  const root = $("#targets"); root.innerHTML = "";
+  const root = $("#targets"); root.innerHTML = ""; tdBinds = [];
   // pinned phrases
   const pin = $("#pinned"); pin.innerHTML = "";
   const pinnedCmds = layout.pinned.map((p) => commands.find((c) => c.phrase === p)).filter(Boolean);
@@ -512,16 +600,20 @@ function renderLive() {
     t.comps.forEach((c) => {
       const g = groupOf(t.name, c.id);
       const box = document.createElement("div"); box.className = "comp"; box.style.setProperty("--g", `var(--g-${g})`); box.dataset.id = c.id; box.dataset.group = g;
-      const f = foldEl(`c:${t.name}:${c.id}`, "", `<span><span class="handle" title="Drag to move">⋮⋮</span>${esc(c.id || "(no component)")}</span><span class="addr">/${esc(c.id)} · ${GROUPS[g]}</span>`);
+      const title = c.td ? c.td.name : c.id || "(no component)";
+      const f = foldEl(`c:${t.name}:${c.id}`, "", `<span><span class="handle" title="Drag to move">⋮⋮</span>${esc(title)}</span><span class="addr">/${esc(c.id)} · ${GROUPS[g]}</span>`);
       const body = document.createElement("div"); body.className = "body";
       // group colour (edit mode)
       const gs = document.createElement("label"); gs.className = "groupset edit-only";
       gs.innerHTML = `<span>Group</span><select>${Object.entries(GROUPS).map(([k, v]) => `<option value="${k}"${k === g ? " selected" : ""}>${v}</option>`).join("")}</select>`;
       $("select", gs).onchange = (e) => { layout.groups[t.name + "/" + c.id] = e.target.value; saveLayout(); renderLive(); };
       body.appendChild(gs);
+      // the component's own controls, as TD reports them
+      if (c.td) tdControls(t.name, c.id, c.td, body);
       // hub phrases as a row of words
       if (c.phrases.length) {
         const row = ctlRow(); const ws = document.createElement("div"); ws.className = "words";
+        if (c.td) row.insertAdjacentHTML("afterbegin", `<span class="mute" style="font-size:12px" title="Phrases saved on the hub: say or type them">Phrases</span>`);
         c.phrases.sort((a, b) => a.phrase.localeCompare(b.phrase)).forEach((p) => ws.appendChild(phraseWord(p, row)));
         row.appendChild(ws); row.dataset.search = c.phrases.map((p) => p.phrase + " " + p.address).join(" ");
         body.appendChild(row);
@@ -542,7 +634,7 @@ function renderLive() {
     });
     tf.appendChild(cols); root.appendChild(tf);
   });
-  applyFilters();
+  applyFilters(); tdSync();
 }
 
 // ---------------- build page: the flow for a new control ----------------
@@ -557,12 +649,14 @@ function knownComps(target) {
   const ids = new Set();
   commands.filter((c) => c.target === target).forEach((c) => ids.add(compOf(c.address)));
   layout.controls.filter((c) => c.target === target).forEach((c) => ids.add(compOf(c.addr)));
+  Object.keys((states[target] || {}).comps || {}).forEach((id) => ids.add(id));
   return [...ids].filter(Boolean).sort();
 }
 function knownPars(target, comp) {
   const ps = new Set();
   commands.filter((c) => c.target === target && compOf(c.address) === comp).forEach((c) => ps.add(parOf(c.address)));
   layout.controls.filter((c) => c.target === target && compOf(c.addr) === comp).forEach((c) => ps.add(parOf(c.addr)));
+  ((((states[target] || {}).comps || {})[comp] || {}).pars || []).filter((p) => !p.ro).forEach((p) => ps.add(p.n));
   return [...ps].filter(Boolean).sort();
 }
 const clean = (s) => String(s || "").trim().replace(/^\/+|\/+$/g, "").replace(/\s+/g, "");
@@ -721,11 +815,15 @@ async function loadNotes() {
   try { const r = await call("/notes"); notes = r.notes || []; if (!$("[data-view=notes]").hidden) renderNotes(); }
   catch (e) { if (e.auth) return authFailed(e.message); }
 }
+let lastSchema = "";
 // Redraw what is on screen. Live state only touches headings, so a slider being dragged is not rebuilt.
 function refreshViews(stateOnly) {
   const page = currentPage();
   if (page === "live") {
-    if (stateOnly && $("#targets .target") && model().length === $$("#targets > .target").length) {
+    const schema = JSON.stringify(Object.entries(states).map(([k, s]) => [k, s && s.comps]));
+    const schemaSame = schema === lastSchema; lastSchema = schema;
+    if (stateOnly && schemaSame && $("#targets .target") && model().length === $$("#targets > .target").length) {
+      tdSync();
       model().forEach((t) => { const d = $(`#targets > [data-fold-id="t:${CSS.escape(t.name)}"]`); if (!d) return;
         d.classList.toggle("offline", !t.live); $(".ldot", d).classList.toggle("on", t.live); $(".meta", d).textContent = targetMeta(t); });
     } else renderLive();
@@ -748,7 +846,9 @@ function start() {
   go(location.hash.slice(1).split("/")[0] || "live");
   loadTargets(); loadCommands(); loadNotes();
   clearInterval(poll); poll = setInterval(() => { if (!document.hidden) loadTargets(); }, 3000);
+  clearInterval(ticker); ticker = setInterval(() => { if (!document.hidden) tdSync(); }, 250);
 }
+let ticker;
 $("#saveSetup").onclick = () => {
   hub = $("#hubUrl").value.trim() || DEFAULT_HUB; token = $("#token").value.trim();
   if (!token) return toast("Paste the hub token first.");
