@@ -45,13 +45,39 @@ Control pages connect to `/ws?role=page&room=<room>&key=<key>`; `POST /create` a
 
 Every route and `/ws` take `?room=<name>` (or header `X-Room`); without it the room is
 `lab`, the original hub and its data. Each room is its own Durable Object in the EU with
-its own key; the hub keeps only the key's hash. With the lab key (`HUB_TOKEN`):
+its own key; the hub keeps only the key's hash. From the lab:
 
 - `POST /rooms {"name":"anna-ben"}` makes a room and answers its key once
-- `GET /rooms` lists rooms; `DELETE /rooms {"name":...}` removes one and all it holds
+- `GET /rooms` lists rooms (the admin sees all with their owner, a member its own)
+- `POST /rooms/reset {"name":...}` gives the room a new key; the old key and its connections end
+- `DELETE /rooms {"name":...}` removes a room and all it holds
 
 The control page does this under Hub > Rooms and gives a join link
 (`#join=<room>:<key>`, kept in the link's fragment, so it never reaches a server) and a QR code.
+
+## Keys and roles
+
+The lab has one admin key, `HUB_TOKEN`, and a key per member. The hub keeps only the
+hash of a member key. A member key works everywhere the lab key does (page, TD, phrases,
+`/ws`), with these limits:
+
+| | Member | Admin |
+|---|---|---|
+| Use the lab's controls | yes | yes |
+| Phrases | add; change and delete their own | everyone's |
+| Rooms | make up to 3, then reset or remove their own | every room |
+| Lab settings (`/settings`) | no | yes |
+| Keys | renew their own | make, rename, reset, remove |
+
+- `GET /me` answers who a key is: `{"role":"admin"|"member"|"room", "id", "name"}`
+- `POST /keys {"name":"Anna's phone"}` (admin) makes a key and answers it once; `GET /keys` lists them
+- `PATCH /keys {"id","name"}` renames; `POST /keys/reset {"id"}` gives a new key; `DELETE /keys {"id"}` removes one
+- `POST /keys/renew` (a member) gives that member a new key
+
+Resetting, renewing or removing a key stops the old one at once and closes its connections.
+Phrases and rooms remember who made them (`by`). Older ones, and anything made with the
+admin key, count as the admin's. When a key is removed, what it made stays.
+On the page: Hub > Keys for the admin, Hub > My key for a member.
 
 ## Next (Phase 2)
 
