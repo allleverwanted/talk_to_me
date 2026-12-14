@@ -367,7 +367,19 @@ function clock(iso) {
 
 // ---------------- sending ----------------
 const editing = () => document.body.classList.contains("edit-on");
-async function send(target, addr, args, rowEl, wordEl) {
+// While dragging: one request in flight per address, the newest value goes next, so TD gets values in order and ends on the last one
+const streams = {};
+function sendLatest(target, addr, args, rowEl) {
+  const k = target + " " + addr, s = streams[k] || (streams[k] = {});
+  s.next = args;
+  if (s.busy) return;
+  (async () => {
+    s.busy = true;
+    while (s.next) { const a = s.next; s.next = null; await send(target, addr, a, rowEl, null, true); }
+    s.busy = false;
+  })();
+}
+async function send(target, addr, args, rowEl, wordEl, quiet) {
   if (editing()) return;
   addLog("out", `→ ${target} ${JSON.stringify({ address:addr, args })}`);
   const t0 = performance.now();
@@ -377,7 +389,7 @@ async function send(target, addr, args, rowEl, wordEl) {
     addLog(r.ok ? "in" : "err", `${r.ok ? "←" : "×"} ${target} ${r.msg || (r.ok ? "sent" : "not sent")} · ${ms} ms`);
     if (rowEl) ack(rowEl, r.ok ? "sent" : "offline", !r.ok);
     if (wordEl && !r.ok) { wordEl.classList.add("fail"); setTimeout(() => wordEl.classList.remove("fail"), 700); }
-    setTimeout(loadTargets, 400);
+    if (!quiet) setTimeout(loadTargets, 400);
     return r;
   } catch (e) {
     if (e.auth) return authFailed(e.message);
@@ -551,13 +563,15 @@ function renderCtl(ctl, onDel) {
       const show = () => { const p = (ctl.v - ctl.min) / span * 100; $(".fill", tr).style.width = p + "%"; $(".knob", tr).style.left = p + "%"; val.textContent = fmt(ctl.v); };
       $(".def", tr).style.left = ((ctl.def - ctl.min) / span * 100) + "%";
       const out = () => +(+ctl.v).toFixed(Math.abs(ctl.max - ctl.min) > 10 ? 0 : 3);
-      let last = 0;
-      const set = (e) => { ctl.touched = performance.now(); ctl.v = ctl.min + Math.max(0, Math.min(1, (e.clientX - tr.getBoundingClientRect().left) / tr.getBoundingClientRect().width)) * (ctl.max - ctl.min); show();
-        const n = performance.now(); if (n - last > 120) { last = n; send(target, addr, [out()], row); } };
-      tr.addEventListener("pointerdown", (e) => { if (editing()) return; tr.setPointerCapture(e.pointerId); set(e); });
+      let box = null;
+      const set = (e) => { ctl.touched = performance.now(); ctl.v = ctl.min + Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) * (ctl.max - ctl.min); show();
+        sendLatest(target, addr, [out()], row); };
+      tr.addEventListener("pointerdown", (e) => { if (editing()) return; tr.setPointerCapture(e.pointerId); box = tr.getBoundingClientRect(); set(e); });
       tr.addEventListener("pointermove", (e) => { if (tr.hasPointerCapture(e.pointerId)) set(e); });
-      tr.addEventListener("pointerup", (e) => { if (!tr.hasPointerCapture(e.pointerId)) return; tr.releasePointerCapture(e.pointerId); saveLayout(); send(target, addr, [out()], row); });
-      tr.addEventListener("dblclick", () => { if (editing()) return; ctl.touched = performance.now(); ctl.v = ctl.def; show(); saveLayout(); send(target, addr, [out()], row); });
+      const end = (e) => { if (!tr.hasPointerCapture(e.pointerId)) return; tr.releasePointerCapture(e.pointerId); set(e); saveLayout(); setTimeout(loadTargets, 600); };
+      tr.addEventListener("pointerup", end);
+      tr.addEventListener("pointercancel", () => { saveLayout(); setTimeout(loadTargets, 600); });
+      tr.addEventListener("dblclick", () => { if (editing()) return; ctl.touched = performance.now(); ctl.v = ctl.def; show(); saveLayout(); sendLatest(target, addr, [out()], row); });
       row._sync = (v) => { if (typeof v === "number") { ctl.v = v; show(); } };
       show(); break;
     }
