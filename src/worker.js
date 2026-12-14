@@ -6,7 +6,11 @@
 //  - keeps the latest reported state per target
 //  - checks a token on every request
 //
-// Routes (all except /ws need header "X-Key: <HUB_TOKEN>" or ?key=):
+// Rooms: every route and /ws take ?room=<name> (or header X-Room); no room = "lab".
+// Each room is its own Durable Object with its own key; lab's key is HUB_TOKEN.
+//   POST /rooms {name}   (lab key, room lab) make a room; answers its key once
+//   GET  /rooms          list rooms;  DELETE /rooms {name}  remove a room and everything in it
+// Routes (all need header "X-Key: <the room's key>" or ?key=):
 //   GET  /ping                              health check
 //   POST /command  {target,address,args}    send a command to a target now
 //   POST /say      {text}                   match text against saved phrases (no AI yet)
@@ -50,14 +54,21 @@ export class Hub {
 
   async fetch(request) {
     const url = new URL(request.url);
+    // The room this object is (set by the front Worker on every request; never taken from the client).
+    this.room = request.headers.get(ROOM_HEADER) || "lab";
+
+    // Internal calls from the lab object (never reachable from outside: the front Worker refuses /_ paths).
+    if (url.pathname.startsWith("/_")) return this.internal(request, url);
 
     if (url.pathname === "/ws") {
       return this.handleSocketUpgrade(request, url);
     }
 
-    if (!this.authorized(request, url)) {
-      return json({ ok: false, error: "bad key", msg: "The hub token is wrong." }, 401);
+    if (!(await this.authorized(request, url))) {
+      return json({ ok: false, error: "bad key", msg: this.room === "lab" ? "The hub token is wrong." : `Wrong key, or no room called ${this.room}.` }, 401);
     }
+
+    if (url.pathname === "/rooms") return this.rooms(request);
 
     if (url.pathname === "/ping") {
       return json({ ok: true, msg: "ok", targets: this.connectedTargets() });
@@ -168,17 +179,75 @@ export class Hub {
     return json({ ok: false, error: "unknown path" }, 404);
   }
 
-  authorized(request, url) {
+  // Lab: the hub token. Any other room: the key made when the room was created (only its hash is kept).
+  async authorized(request, url) {
     const given = request.headers.get("X-Key") || url.searchParams.get("key") || "";
-    return given.length > 0 && given === this.env.HUB_TOKEN;
+    if (!given) return false;
+    if (this.room === "lab") return given === this.env.HUB_TOKEN;
+    const hash = await this.state.storage.get("keyHash");
+    if (!hash || (await sha256(given)) !== hash) return false;
+    const now = Date.now(), last = (await this.state.storage.get("lastUsed")) || 0;
+    if (now - last > 3600e3) await this.state.storage.put("lastUsed", now);   // at most one write an hour
+    return true;
+  }
+
+  // Admin, lab key in room lab only: make, list and remove rooms.
+  async rooms(request) {
+    if (this.room !== "lab") return json({ ok: false, error: "rooms are managed from the lab" }, 403);
+    const list = (await this.state.storage.get("rooms")) || {};
+    if (request.method === "GET") {
+      const rooms = await Promise.all(Object.entries(list).map(async ([name, r]) => {
+        let lastUsed = null;
+        try { lastUsed = (await (await roomStub(this.env, name).fetch(internalUrl("/_info"), { headers: { [ROOM_HEADER]: name } })).json()).lastUsed || null; } catch (_) {}
+        return { name, created: r.created, lastUsed };
+      }));
+      return json({ ok: true, rooms });
+    }
+    const body = await readBody(request);
+    const name = String(body.name || "").trim().toLowerCase();
+    if (!ROOM_NAME.test(name) || name === "lab") return json({ ok: false, error: "bad name", msg: "A room name is 2 to 32 lowercase letters, digits or dashes, and not lab." }, 400);
+    if (request.method === "POST") {
+      if (list[name]) return json({ ok: false, error: "exists", msg: `There is already a room called ${name}.` }, 409);
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      const key = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+      await roomStub(this.env, name).fetch(internalUrl("/_init"), { method: "POST", headers: { [ROOM_HEADER]: name }, body: JSON.stringify({ keyHash: await sha256(key) }) });
+      list[name] = { created: new Date().toISOString() };
+      await this.state.storage.put("rooms", list);
+      return json({ ok: true, room: name, key, msg: `Room ${name} made. Its key is shown once.` });
+    }
+    if (request.method === "DELETE") {
+      if (!list[name]) return json({ ok: false, error: "unknown room", msg: `No room called ${name}.` }, 404);
+      await roomStub(this.env, name).fetch(internalUrl("/_wipe"), { method: "POST", headers: { [ROOM_HEADER]: name } });
+      delete list[name];
+      await this.state.storage.put("rooms", list);
+      return json({ ok: true, msg: `Room ${name} removed.` });
+    }
+    return json({ ok: false, error: "method" }, 405);
+  }
+
+  // Calls from the lab object to a room object.
+  async internal(request, url) {
+    if (this.room === "lab") return json({ ok: false }, 404);
+    if (url.pathname === "/_init") {
+      const { keyHash } = await request.json();
+      await this.state.storage.put("keyHash", keyHash);
+      return json({ ok: true });
+    }
+    if (url.pathname === "/_info") return json({ ok: true, lastUsed: (await this.state.storage.get("lastUsed")) || null });
+    if (url.pathname === "/_wipe") {
+      for (const ws of this.state.getWebSockets()) { try { ws.close(1000, "room removed"); } catch (_) {} }
+      await this.state.storage.deleteAll();
+      return json({ ok: true });
+    }
+    return json({ ok: false }, 404);
   }
 
   async handleSocketUpgrade(request, url) {
     if (request.headers.get("Upgrade") !== "websocket") {
       return json({ ok: false, error: "expected websocket" }, 400);
     }
-    if (!this.authorized(request, url)) {
-      return json({ ok: false, error: "bad key", msg: "The hub token is wrong." }, 401);
+    if (!(await this.authorized(request, url))) {
+      return json({ ok: false, error: "bad key", msg: "Wrong key for this room." }, 401);
     }
     const pair = new WebSocketPair();
     if (url.searchParams.get("role") === "page") {
@@ -268,6 +337,18 @@ export class Hub {
 
 const KINDS = ["toggle", "slider", "menu", "button"];
 
+// Rooms: one Durable Object each, EU only. "lab" keeps the first object, named "main", and its data.
+const ROOM_NAME = /^[a-z0-9-]{2,32}$/;
+const ROOM_HEADER = "X-Hub-Room";
+function roomStub(env, room) {
+  return env.HUB.get(env.HUB.jurisdiction("eu").idFromName(room === "lab" ? "main" : "room:" + room));
+}
+const internalUrl = (path) => "https://hub.internal" + path;
+async function sha256(text) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 // What goes to TD for a command; kind (what the page meant) only when it is a known one.
 function commandFor(d, live) {
   const out = { type: "command", address: d.address, args: Array.isArray(d.args) ? d.args : d.args == null ? [] : [d.args] };
@@ -342,11 +423,12 @@ function normalize(text) {
 }
 
 // Lets the control page (on GitHub Pages) call the hub from a browser.
+// X-Room picks the room (or ?room=); X-Hub-Room is set by this Worker only.
 // Safe to allow any origin: every route still needs the token.
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "X-Key, Content-Type",
+  "Access-Control-Allow-Headers": "X-Key, X-Room, Content-Type",
   "Access-Control-Max-Age": "86400",
 };
 
@@ -363,12 +445,15 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS });
     }
-    // One shared Hub instance for the whole account (single room),
-    // pinned to the EU: it runs and stores its data in EU data centers only.
-    const id = env.HUB.jurisdiction("eu").idFromName("main");
-    const stub = env.HUB.get(id);
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/_")) return json({ ok: false, error: "unknown path" }, 404);
+    // One Hub object per room, all pinned to the EU. Room "lab" is the original object ("main").
+    const room = (url.searchParams.get("room") || request.headers.get("X-Room") || "lab").trim().toLowerCase();
+    if (room !== "lab" && !ROOM_NAME.test(room)) return json({ ok: false, error: "bad room", msg: "A room name is 2 to 32 lowercase letters, digits or dashes." }, 400);
+    const headers = new Headers(request.headers);
+    headers.set(ROOM_HEADER, room);
     try {
-      return await stub.fetch(request);
+      return await roomStub(env, room).fetch(new Request(request, { headers }));
     } catch (err) {
       // Always answer in JSON, so a Shortcut can still read "msg".
       return json({ ok: false, msg: `Sorry, the hub hit an error: ${err.message}` }, 500);
