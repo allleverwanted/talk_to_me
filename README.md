@@ -34,8 +34,24 @@ curl -s -X POST "$HUB/say" -H "X-Key: $KEY" -H 'Content-Type: application/json' 
 ```
 
 A target (TD/Max) connects to `wss://talk-to-me.<account>.workers.dev/ws?target=lab2-td&key=<HUB_TOKEN>`
-and listens for `{"type":"command","address":...,"args":...}` messages. It can report
-state back by sending `{"type":"state","state":{...}}`.
+and listens for `{"type":"command","address":...,"args":...,"kind"?,"live"?}`,
+`{"type":"create",...}` (make a parameter) and `{"type":"describe","comp":...}` messages.
+It reports back with `{"type":"state",...}` (stored), `{"type":"values",...}`,
+`{"type":"inner",...}` and `{"type":"result",...}` (passed to open pages, not stored).
+Control pages connect to `/ws?role=page&room=<room>&key=<key>`; `POST /create` and
+`POST /describe` do the same for clients without that line.
+
+## Rooms
+
+Every route and `/ws` take `?room=<name>` (or header `X-Room`); without it the room is
+`lab`, the original hub and its data. Each room is its own Durable Object in the EU with
+its own key; the hub keeps only the key's hash. With the lab key (`HUB_TOKEN`):
+
+- `POST /rooms {"name":"anna-ben"}` makes a room and answers its key once
+- `GET /rooms` lists rooms; `DELETE /rooms {"name":...}` removes one and all it holds
+
+The control page does this under Hub > Rooms and gives a join link
+(`#join=<room>:<key>`, kept in the link's fragment, so it never reaches a server) and a QR code.
 
 ## Next (Phase 2)
 

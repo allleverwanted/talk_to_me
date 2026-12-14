@@ -221,6 +221,12 @@ th { color:var(--mute); font-size:12px; }
 .log div { padding:3px 0; border-bottom:1px solid var(--rule); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .log .out { color:var(--ctl); } .log .in { color:var(--mute); } .log .err { color:var(--bad); }
 .setup { max-width:640px; }
+.qr { width:220px; background:#fff; margin:8px 0; }
+.qr svg { display:block; width:100%; height:auto; }
+.room-new { margin-top:12px; }
+.room-new input { width:100%; }
+.rooms-form { display:flex; gap:8px 24px; flex-wrap:wrap; align-items:flex-end; margin-top:8px; }
+.rooms-form input { flex:1 1 200px; }
 .setup .row { display:flex; gap:8px 24px; flex-wrap:wrap; align-items:flex-end; }
 .setup input { flex:1 1 200px; min-height:44px; }
 
@@ -252,16 +258,18 @@ th { color:var(--mute); font-size:12px; }
   <span class="spacer"></span>
   <button class="tb" id="editBtn" title="Arrange sections, set group colours, remove controls; nothing is sent while editing">Edit</button>
   <button class="tb" id="themeBtn">Day</button>
+  <details class="menu" id="roomMenu"><summary class="tb" id="roomTb" title="Room: who you share targets, phrases and controls with">lab</summary><div class="menu-panel" id="roomList"></div></details>
   <span class="tb" id="hubState"><span class="ldot"></span>not set up</span>
 </nav>
 
 <main>
   <!-- ================= SETUP ================= -->
   <section data-view="setup" class="setup" hidden>
-    <p class="page-note">Connect this device to the hub once. The token stays in this browser only; it is never part of the page.</p>
+    <p class="page-note">Connect this device to the hub once. The token (or a room's key) stays in this browser only; it is never part of the page. A join link from the lab fills this in for you.</p>
     <div class="row">
       <input id="hubUrl" placeholder="Hub address" autocomplete="off" spellcheck="false">
-      <input id="token" type="password" placeholder="Hub token" autocomplete="off">
+      <input id="roomName" placeholder="Room (empty: lab)" autocomplete="off" spellcheck="false">
+      <input id="token" type="password" placeholder="Hub token or room key" autocomplete="off">
       <button class="act main" id="saveSetup">Connect</button>
     </div>
   </section>
@@ -304,12 +312,19 @@ th { color:var(--mute); font-size:12px; }
     <details class="fold sec" open><summary>Targets</summary>
       <table><thead><tr><th>Target</th><th>Connection</th><th>Components</th><th>Last ran</th><th>When</th></tr></thead><tbody id="hubTable"></tbody></table>
     </details>
+    <details class="fold sec" open id="roomsSec" hidden><summary>Rooms</summary>
+      <p class="page-note">A room is a hub of its own: its own targets, phrases and key. Students working on their own get a room; nobody in the lab sees it, and it does not see the lab.</p>
+      <div class="list" id="roomsList"></div>
+      <form class="rooms-form" id="roomForm"><input id="roomNew" placeholder="New room, e.g. anna-ben" autocomplete="off" spellcheck="false"><button class="act main">Make room</button></form>
+      <div class="room-new" id="roomMade"></div>
+    </details>
     <div class="two">
       <details class="fold sec" open><summary>Messages</summary><div class="log mono" id="log"></div></details>
       <details class="fold sec" open><summary>This device</summary>
         <div class="list">
           <div><time>Hub</time><span id="hubShown"></span></div>
-          <div><time>Token</time>kept in this browser only · <button class="act" id="forget" style="min-height:0;padding:0">Forget</button></div>
+          <div><time>Room</time><span id="roomShown"></span></div>
+          <div><time>Key</time>kept in this browser only · <button class="act" id="forget" style="min-height:0;padding:0">Forget this room</button></div>
           <div><time>Layout</time>sliders, switches, order, group colours and folding are kept in this browser. Phrases live on the hub, so every device has them.</div>
         </div>
       </details>
@@ -338,7 +353,25 @@ const store = {
   set(k, v) { raw.set("ttm.ui." + k, JSON.stringify(v)); },
 };
 let hub = raw.get("ttm.hub") || DEFAULT_HUB;
-let token = raw.get("ttm.token") || "";
+// Rooms this browser knows: name -> key. The lab's key is the hub token; older pages kept it as ttm.token.
+let rooms = {};
+try { rooms = JSON.parse(raw.get("ttm.rooms") || "{}") || {}; } catch {}
+if (!rooms.lab && raw.get("ttm.token")) rooms.lab = raw.get("ttm.token");
+let room = raw.get("ttm.room") || (rooms.lab ? "lab" : Object.keys(rooms)[0]) || "lab";
+let token = rooms[room] || "";
+function saveRooms() {
+  raw.set("ttm.rooms", JSON.stringify(rooms)); raw.set("ttm.room", room);
+  if (rooms.lab) raw.set("ttm.token", rooms.lab); else raw.del("ttm.token");
+}
+const ROOM_RE = /^[a-z0-9-]{2,32}$/;
+// A join link: #join=<room>:<key>. The fragment never leaves the browser.
+(function joinFromLink() {
+  const m = location.hash.match(/^#join=([a-z0-9-]{2,32}):([0-9a-f]{32})$/i);
+  if (!m) return;
+  room = m[1].toLowerCase(); rooms[room] = m[2].toLowerCase(); token = rooms[room]; saveRooms();
+  history.replaceState(null, "", location.pathname + location.search);
+  setTimeout(() => toast(`Joined room ${room}.`), 300);
+})();
 
 // layout: local controls (slider, switch, menu, button), groups per component, order, pins, folding
 const layout = Object.assign({ controls:[], groups:{}, order:{}, pinned:[], folded:[] }, store.get("layout", {}));
@@ -351,7 +384,7 @@ let live = [], states = {}, commands = [], notes = [], hubOk = null;
 async function call(path, method = "GET", body) {
   const res = await fetch(hub.replace(/\/+$/, "") + path, {
     method,
-    headers: { "X-Key": token, ...(body ? { "Content-Type": "application/json" } : {}) },
+    headers: { "X-Key": token, "X-Room": room, ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   let data;
@@ -380,7 +413,7 @@ let pageWs = null, wsRetry = 0;
 const liveOpen = () => !!pageWs && pageWs.readyState === 1;
 function openLive() {
   if (!token || (pageWs && pageWs.readyState <= 1)) return;
-  const ws = pageWs = new WebSocket(hub.replace(/^http/, "ws").replace(/\/+$/, "") + "/ws?role=page&key=" + encodeURIComponent(token));
+  const ws = pageWs = new WebSocket(hub.replace(/^http/, "ws").replace(/\/+$/, "") + "/ws?role=page&room=" + encodeURIComponent(room) + "&key=" + encodeURIComponent(token));
   ws.onopen = () => { wsRetry = 0; };
   ws.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
@@ -907,7 +940,7 @@ function renderHub() {
     + `<td class="mute">${t.state && t.state.address ? esc(t.state.address) + (t.state.ok === false ? " (not recognised)" : "") : "–"}</td><td class="mute">${t.state ? clock(t.state.at) : "–"}</td></tr>`).join("")
     : `<tr><td colspan="5" class="mute">Nothing has connected yet.</td></tr>`;
   $("#hubShown").textContent = hub;
-  renderLog();
+  renderRooms(); renderLog();
 }
 function renderLog() { $("#log").innerHTML = log.length ? log.map((l) => `<div class="${l.dir}">${l.at}  ${esc(l.text)}</div>`).join("") : `<div class="in">Use a control on Live: what is sent and answered shows here.</div>`; }
 $("#sayForm").onsubmit = async (e) => {
@@ -968,11 +1001,11 @@ function authFailed(msg) { closeLive(); hubStatus(false, "token wrong"); toast(m
 function showSetup() {
   clearInterval(poll); document.body.classList.add("no-token");
   $$("[data-view]").forEach((s) => (s.hidden = s.dataset.view !== "setup"));
-  $("#hubUrl").value = hub;
+  $("#hubUrl").value = hub; $("#roomName").value = room === "lab" ? "" : room;
 }
 let poll;
 function start() {
-  document.body.classList.remove("no-token");
+  document.body.classList.remove("no-token"); renderRoomMenu();
   go(location.hash.slice(1).split("/")[0] || "live");
   loadTargets(); loadCommands(); loadNotes(); openLive();
   clearInterval(poll); poll = setInterval(() => { if (!document.hidden) loadTargets(); }, 3000);
@@ -981,10 +1014,123 @@ function start() {
 let ticker;
 $("#saveSetup").onclick = () => {
   hub = $("#hubUrl").value.trim() || DEFAULT_HUB; token = $("#token").value.trim();
-  if (!token) return toast("Paste the hub token first.");
-  raw.set("ttm.hub", hub); raw.set("ttm.token", token); $("#token").value = ""; start();
+  const r = $("#roomName").value.trim().toLowerCase() || "lab";
+  if (!ROOM_RE.test(r)) return toast("A room name is 2 to 32 lowercase letters, digits or dashes.");
+  if (!token) return toast("Paste the hub token or the room key first.");
+  closeLive(); room = r; rooms[room] = token; saveRooms();
+  raw.set("ttm.hub", hub); $("#token").value = ""; resetRoomData(); start();
 };
-$("#forget").onclick = () => { closeLive(); raw.del("ttm.token"); token = ""; hubStatus(false, "not set up"); showSetup(); };
+$("#forget").onclick = () => {
+  closeLive(); delete rooms[room]; token = "";
+  const next = Object.keys(rooms)[0];
+  if (next) { room = next; token = rooms[next]; saveRooms(); resetRoomData(); start(); toast("Forgot that room on this device."); }
+  else { saveRooms(); hubStatus(false, "not set up"); renderRoomMenu(); showSetup(); }
+};
+// ---------------- rooms ----------------
+function resetRoomData() { states = {}; live = []; commands = []; notes = []; lastSig = ""; lastSchema = ""; for (const k in inner) delete inner[k]; draft = {}; }
+function switchRoom(r) {
+  if (!rooms[r] || r === room) return;
+  closeLive(); room = r; token = rooms[r]; saveRooms(); resetRoomData();
+  $("#roomMenu").open = false; start(); toast(`Room ${r}.`);
+}
+function renderRoomMenu() {
+  $("#roomTb").textContent = room;
+  $("#roomList").innerHTML = Object.keys(rooms).sort().map((r) => `<button data-room="${esc(r)}"${r === room ? ' style="font-weight:700"' : ""}>${esc(r)}</button>`).join("")
+    + `<hr><button id="roomAdd">Add a room…</button>`;
+  $$("#roomList [data-room]").forEach((b) => (b.onclick = () => switchRoom(b.dataset.room)));
+  $("#roomAdd").onclick = () => { $("#roomMenu").open = false; closeLive(); showSetup(); $("#roomName").value = ""; $("#roomName").focus(); };
+}
+const joinLink = (r, k) => location.origin + location.pathname + "#join=" + r + ":" + k;
+async function renderRooms() {
+  const sec = $("#roomsSec"); sec.hidden = room !== "lab";
+  $("#roomShown").textContent = room;
+  if (room !== "lab") return;
+  try {
+    const r = await call("/rooms");
+    if (!r.ok) { sec.hidden = true; return; }
+    $("#roomsList").innerHTML = r.rooms.length ? r.rooms.map((x) => `<div><time>made ${esc(clock(x.created))}${x.lastUsed ? " · last used " + esc(clock(new Date(x.lastUsed).toISOString())) : " · not used yet"}</time>${esc(x.name)} · <button class="act" data-del="${esc(x.name)}" style="min-height:0;padding:0">Remove</button></div>`).join("")
+      : `<div class="mute">No rooms yet.</div>`;
+    $$("#roomsList [data-del]").forEach((b) => (b.onclick = async () => {
+      const n = b.dataset.del;
+      if (!confirm(`Remove room ${n}? Its phrases, notes and key are gone for good, and everyone in it is disconnected.`)) return;
+      const d = await call("/rooms", "DELETE", { name:n }); toast(d.msg || (d.ok ? "Removed." : "Not removed."));
+      if (d.ok && rooms[n]) { delete rooms[n]; saveRooms(); renderRoomMenu(); }
+      renderRooms();
+    }));
+  } catch (e) { if (e.auth) authFailed(e.message); }
+}
+$("#roomForm").onsubmit = async (e) => {
+  e.preventDefault(); const name = $("#roomNew").value.trim().toLowerCase();
+  if (!ROOM_RE.test(name) || name === "lab") return toast("A room name is 2 to 32 lowercase letters, digits or dashes, and not lab.");
+  try {
+    const r = await call("/rooms", "POST", { name });
+    if (!r.ok) return toast(r.msg || r.error || "Not made.");
+    const link = joinLink(r.room, r.key);
+    $("#roomMade").innerHTML = `<p class="page-note">Room <b>${esc(r.room)}</b> is made. Its key is shown only now: share the link or the code, then close this.</p>
+      ${(() => { try { return `<div class="qr">${qrSvg(link)}</div>`; } catch { return `<p class="page-note">The link is too long for a code here; copy it instead.</p>`; } })()}
+      <label class="field"><span>Join link: opens the page in that room on any device</span><input readonly value="${esc(link)}" id="roomLink"></label>
+      <label class="field"><span>Key, for TD (talk_to_me: Room ${esc(r.room)}, Hub Token)</span><input readonly class="mono" value="${esc(r.key)}"></label>
+      <div class="actions"><button class="act" id="roomCopy">Copy link</button><button class="act" id="roomJoin">Use it on this device too</button><button class="act" id="roomDone">Done, hide the key</button></div>`;
+    $("#roomCopy").onclick = async () => { try { await navigator.clipboard.writeText(link); toast("Link copied."); } catch { $("#roomLink").select(); } };
+    $("#roomJoin").onclick = () => { rooms[r.room] = r.key; saveRooms(); renderRoomMenu(); toast(`${r.room} added to this device's rooms.`); };
+    $("#roomDone").onclick = () => { $("#roomMade").innerHTML = ""; };
+    $("#roomNew").value = ""; renderRooms();
+  } catch (err) { err.auth ? authFailed(err.message) : toast("Hub unreachable."); }
+};
+// ---------------- QR code (byte mode, error level L, versions 1 to 6: up to 134 characters) ----------------
+function qrMatrix(text) {
+  const data = [...new TextEncoder().encode(text)];
+  const V = [null, [26, 7, 1], [44, 10, 1], [70, 15, 1], [100, 20, 1], [134, 26, 1], [172, 18, 2]];   // total codewords, EC per block, blocks
+  let ver = 1;
+  while (ver <= 6 && V[ver][0] - V[ver][1] * V[ver][2] - 2 < data.length) ver++;
+  if (ver > 6) throw new Error("text too long for this QR code");
+  const [total, ecLen, nb] = V[ver], dataCw = total - ecLen * nb, size = ver * 4 + 17;
+  const bits = [], put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >>> i) & 1); };
+  put(4, 4); put(data.length, 8); data.forEach((b) => put(b, 8));
+  put(0, Math.min(4, dataCw * 8 - bits.length)); while (bits.length % 8) bits.push(0);
+  const cw = []; for (let i = 0; i < bits.length; i += 8) cw.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
+  for (let pad = 0xEC; cw.length < dataCw; pad ^= 0xEC ^ 0x11) cw.push(pad);
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 0xFF; };
+  const div = new Array(ecLen).fill(0); div[ecLen - 1] = 1;
+  for (let i = 0, root = 1; i < ecLen; i++) { for (let j = 0; j < ecLen; j++) { div[j] = mul(div[j], root); if (j + 1 < ecLen) div[j] ^= div[j + 1]; } root = mul(root, 2); }
+  const ecc = (blk) => { const r = new Array(ecLen).fill(0); blk.forEach((b) => { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => (r[i] ^= mul(c, f))); }); return r; };
+  const per = dataCw / nb, blocks = [], ecs = [];
+  for (let b = 0; b < nb; b++) { blocks.push(cw.slice(b * per, (b + 1) * per)); ecs.push(ecc(blocks[b])); }
+  const all = [];
+  for (let i = 0; i < per; i++) blocks.forEach((bl) => all.push(bl[i]));
+  for (let i = 0; i < ecLen; i++) ecs.forEach((e) => all.push(e[i]));
+  const m = [...Array(size)].map(() => new Array(size).fill(false)), fn = [...Array(size)].map(() => new Array(size).fill(false));
+  const setF = (x, y, d) => { m[y][x] = d; fn[y][x] = true; };
+  for (let i = 0; i < size; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+  [[3, 3], [size - 4, 3], [3, size - 4]].forEach(([cx, cy]) => {
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy));
+      if (x >= 0 && x < size && y >= 0 && y < size) setF(x, y, d !== 2 && d !== 4); } });
+  if (ver > 1) { const a = size - 7; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) setF(a + dx, a + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+  const mask = 0, fdata = (1 << 3) | mask; let rem = fdata;
+  for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+  const fb = ((fdata << 10) | rem) ^ 0x5412, bit = (i) => ((fb >>> i) & 1) === 1;
+  for (let i = 0; i <= 5; i++) setF(8, i, bit(i));
+  setF(8, 7, bit(6)); setF(8, 8, bit(7)); setF(7, 8, bit(8));
+  for (let i = 9; i < 15; i++) setF(14 - i, 8, bit(i));
+  for (let i = 0; i < 8; i++) setF(size - 1 - i, 8, bit(i));
+  for (let i = 8; i < 15; i++) setF(8, size - 15 + i, bit(i));
+  setF(8, size - 8, true);
+  let k = 0;
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let v = 0; v < size; v++) for (let j = 0; j < 2; j++) {
+      const x = right - j, y = ((right + 1) & 2) === 0 ? size - 1 - v : v;
+      if (!fn[y][x] && k < all.length * 8) { m[y][x] = ((all[k >>> 3] >>> (7 - (k & 7))) & 1) === 1; k++; }
+    }
+  }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && (x + y) % 2 === 0) m[y][x] = !m[y][x];
+  return m;
+}
+function qrSvg(text) {
+  const m = qrMatrix(text), n = m.length + 8; let d = "";
+  m.forEach((row, y) => row.forEach((on, x) => { if (on) d += `M${x + 4} ${y + 4}h1v1h-1z`; }));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="QR code for the join link"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
 document.addEventListener("visibilitychange", () => { if (!document.hidden && token) { loadTargets(); loadCommands(); loadNotes(); openLive(); } });
 
 // ---------------- toolbar ----------------
