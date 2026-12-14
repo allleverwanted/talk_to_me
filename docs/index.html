@@ -1,31 +1,44 @@
 <!DOCTYPE html>
-<html lang="en" class="theme-night">
+<html lang="en" class="theme-day">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#ffffff">
+<script>
+// Day or night before the first paint: a saved choice, otherwise the local time (day 07:00-19:00), as the research catalogue does
+(function () { var t = null; try { t = JSON.parse(localStorage.getItem("ttm.ui.theme")); } catch (e) {}
+  var h = new Date().getHours(), day = t ? t === "day" : (h >= 7 && h < 19);
+  document.documentElement.className = day ? "theme-day" : "theme-night"; })();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Talk to me</title>
 <style>
-/* Talk to me control page.
-   Look: the research catalogue toolbar and panels (thin rules, 14 px text buttons, frosted overlays,
-   square corners, 3 px group frames) on the collection's dark TD-panel ground.
-   Colour: group colour marks a component; blue marks what you can operate (controls blue,
-   measurements grey); red is record / error; green dot is live. */
+/* Talk to me control page, in the research catalogue's design (Knowledge/DESIGN/researchcatalogue-design.md):
+   ink on paper, Arial, fine black outlines, square nodes, 3 px group frames with a 2 px border in the
+   group's own colour and the title above the frame, a thin fixed text toolbar, frosted square panels,
+   day by default and night by choice or local time. Flat: no shadows, no gradients, no big radii.
+   Colour: a group colour marks a component (never decoration); blue marks what you can operate
+   (controls blue, readouts grey); red is record / error / not linked; the green dot is live. */
 :root {
-  --bg:#000; --ink:#fff; --mute:#8c8c8c; --rule:rgba(255,255,255,.22); --hover:#222;
-  --frost:rgba(0,0,0,.5); --ctl:#4d8dff; --ok:#00ff00; --bad:#ff1744; --rec:#ff1744; --m:40px;
-  --g-sensing:#00ff00; --g-spatial:#7a6cff; --g-calc:#8f80d0; --g-360:#00e5ff; --g-video:#fbff00;
-  --g-sound:#ff1744; --g-audio:#ff8ba1; --g-sim:#fffb99; --g-hw:#ff9100; --g-plain:#aab5c4;
+  /* night: black surfaces, white ink and outlines, #222 hover; groups keep their colour */
+  --bg:#000; --ink:#fff; --mute:#8c8c8c; --rule:rgba(255,255,255,.22); --line:#fff; --hover:#222; --node:#000;
+  --frost:rgba(0,0,0,.55); --ctl:#6f9bff; --ok:#00ff00; --bad:#ff1744; --rec:#ff1744; --m:24px;
+  --fill:16%; --neutral-fill:#202020;
+  /* the catalogue's map colours, exact */
+  --g-sensing:#00ff00; --g-spatial:#1e00a0; --g-calc:#8f80d0; --g-360:#00e5ff; --g-video:#fbff00;
+  --g-sound:#ff1744; --g-audio:#ff8ba1; --g-sim:#fffb99; --g-hw:#ff9100; --g-plain:#c4c4c4;
 }
+.theme-night { --g-spatial:#7a6cff; --g-plain:#aab5c4; }   /* indigo is invisible on black */
 .theme-day {
-  --bg:#fff; --ink:#000; --mute:#5c5c5c; --rule:#c4c4c4; --hover:#eee; --frost:rgba(255,255,255,.55);
-  --ctl:#2979ff; --ok:#00c853; --g-sensing:#00c853; --g-spatial:#1e00a0; --g-360:#00a6bd; --g-video:#b8a800;
-  --g-sim:#b3a900; --g-plain:#808080; --g-calc:#6a58c0;
+  /* day: paper and ink, #eee hover, black hairlines, link blue for controls */
+  --bg:#fff; --ink:#000; --mute:#5c5c5c; --rule:#c4c4c4; --line:#000; --hover:#eee; --node:#fff;
+  --frost:rgba(255,255,255,.6); --ctl:#0000ee; --ok:#00c853; --fill:7%; --neutral-fill:#f6f6f6;
 }
 * { box-sizing:border-box; }
-html,body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 Arial,Helvetica,sans-serif; -webkit-text-size-adjust:100%; }
+html,body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 Arial,Helvetica,sans-serif; -webkit-text-size-adjust:100%; }
+::selection { background:rgba(0,0,0,.16); color:#000; }
+.theme-night ::selection { background:rgba(255,255,255,.24); color:#fff; }
 button { font:inherit; color:inherit; background:transparent; border:0; border-radius:0; padding:0; cursor:pointer; }
 input,select,textarea { font:inherit; color:var(--ink); background:transparent; border:0; border-bottom:1px solid var(--rule); border-radius:0; padding:8px 0; min-width:0; }
 select option { background:var(--bg); color:var(--ink); }
@@ -39,13 +52,13 @@ input:focus,textarea:focus,select:focus { outline:none; border-bottom-color:var(
 
 /* ---------- toolbar (catalogue) ---------- */
 .toolbar { position:fixed; top:0; left:0; right:0; z-index:100; display:flex; align-items:center; gap:0;
-  min-height:30px; padding:0 4px; border:1px solid var(--ink); font-size:14px; isolation:isolate; overflow-x:auto; scrollbar-width:none; }
+  min-height:28px; padding:0 4px; border:1px solid var(--line); font-size:14px; isolation:isolate; overflow-x:auto; scrollbar-width:none; }
 .toolbar::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--frost);
   -webkit-backdrop-filter:blur(14px) saturate(140%); backdrop-filter:blur(14px) saturate(140%); }
 .toolbar > * { flex:0 0 auto; }
-.tb { padding:2px 6px; font-size:14px; white-space:nowrap; line-height:24px; }
+.tb { padding:2px 5px; font-size:14px; white-space:nowrap; line-height:22px; }
 .tb:hover, .tb.is-active, details[open] > summary.tb { background:var(--hover); }
-.tb.is-active { font-weight:700; }
+.tb.is-active { font-weight:400; }
 .brand { font-weight:600; padding:2px 8px; white-space:nowrap; }
 .sep { width:1px; align-self:stretch; background:var(--rule); margin:4px 4px; }
 .spacer { flex:1 1 auto; }
@@ -56,7 +69,7 @@ details.menu > summary::-webkit-details-marker { display:none; }
 details.menu > summary::after { content:" ▾"; }
 details.menu[open] > summary::after { content:" ▴"; }
 .menu-panel { position:fixed; margin-top:3px; z-index:120; min-width:200px; display:flex; flex-direction:column;
-  padding:6px; border:1px solid var(--ink); background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
+  padding:4px; border:1px solid var(--line); background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
 .menu-panel button, .menu-panel label { text-align:left; padding:6px 6px; font-size:14px; white-space:nowrap; display:flex; gap:8px; align-items:center; cursor:pointer; }
 .menu-panel button:hover, .menu-panel label:hover { background:var(--hover); }
 .menu-panel hr { border:0; border-top:1px solid var(--rule); width:100%; margin:4px 0; }
@@ -64,9 +77,10 @@ details.menu[open] > summary::after { content:" ▴"; }
 @media (pointer:coarse) { .toolbar { min-height:44px; } .tb { line-height:36px; padding:2px 10px; } }
 
 /* ---------- page ---------- */
-main { padding:calc(30px + var(--m)) var(--m) 80px; max-width:1680px; margin:0 auto; }
+main { padding:calc(28px + 40px) var(--m) 80px; max-width:1680px; margin:0 auto; }
 @media (max-width:760px) {
-  :root { --m:20px; }
+  :root { --m:12px; }
+  main { padding-left:22px; }   /* room for the fold carets */
   .toolbar { flex-wrap:wrap; overflow:visible; }
   .toolbar .spacer, .toolbar .sep { display:none; }
   .toolbar input.search { flex:1 1 120px; }
@@ -85,9 +99,9 @@ details.fold > summary::before { content:"›"; position:absolute; left:-18px; t
   transition:transform .18s ease-out; transform-origin:40% 55%; font-weight:400; }
 details.fold[open] > summary::before { transform:rotate(90deg); }
 details.fold > summary:hover::before { color:var(--ink); }
-.h1 { font-size:22px; font-weight:500; margin:0; padding:6px 0; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+.h1 { font-size:22px; font-weight:700; margin:0; padding:6px 0; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
 .h1 .meta { font-size:14px; font-weight:400; color:var(--mute); }
-.target { margin:0 0 36px; padding-top:8px; border-top:1px solid var(--rule); }
+.target { margin:0 0 36px; padding-top:8px; border-top:1px solid var(--line); }
 .target.offline .cols { opacity:.38; filter:grayscale(1); }
 .target.offline .cols .ctl :is(.word,.tog,.menu-w,.track) { pointer-events:none; }
 
@@ -96,13 +110,19 @@ details.fold > summary:hover::before { color:var(--ink); }
 .density-compact .cols { columns:230px; column-gap:20px; }
 
 /* component frame: catalogue group (3 px radius, border in group colour, title in group colour) */
-.comp { break-inside:avoid; margin:0 0 28px; padding-top:20px; position:relative; }
-.comp > details > summary { position:absolute; top:0; left:0; right:0; font-size:14px; font-weight:500; color:var(--g); display:flex; justify-content:space-between; gap:8px; }
+.comp { break-inside:avoid; margin:0 0 28px; padding-top:22px; position:relative; --gt:var(--g); }
+/* light colours get a black title by day, as the catalogue's light groups do; the frame keeps the colour */
+.theme-day .comp:is([data-group=sensing],[data-group="360"],[data-group=video],[data-group=sim],[data-group=audio],[data-group=hw]) { --gt:#000; }
+.comp > details > summary { position:absolute; top:0; left:0; right:0; font-size:15px; font-weight:700; line-height:1.2; color:var(--gt); display:flex; justify-content:space-between; gap:8px; }
 .comp > details > summary .addr { color:var(--mute); font-weight:400; font-size:12px; opacity:0; transition:opacity .18s; }
 .comp:hover > details > summary .addr, .edit-on .comp > details > summary .addr { opacity:1; }
-.comp .body { border:1px solid var(--g); border-radius:3px; padding:6px 12px 10px; }
+.comp .body { border:2px solid var(--g); border-radius:3px; padding:6px 14px 10px; background:var(--bg); background:color-mix(in srgb, var(--g) var(--fill), var(--bg)); }
+/* neutral grey groups: catalogue grey frame, pale fill, uppercase regular title in ink */
+.comp[data-group=plain] { --gt:var(--ink); }
+.comp[data-group=plain] .body { border-color:var(--g-plain); background:var(--neutral-fill); }
+.comp[data-group=plain] > details > summary { text-transform:uppercase; font-weight:400; letter-spacing:.02em; }
 .density-compact .comp .body { padding:2px 8px 6px; }
-.comp > details:not([open]) > summary { position:static; padding-bottom:2px; border-bottom:1px solid var(--g); }
+.comp > details:not([open]) > summary { position:static; padding-bottom:2px; border-bottom:2px solid var(--g); }
 .comp > details:not([open]) { margin-top:-20px; }
 .handle { display:none; cursor:grab; color:var(--mute); margin-right:6px; }
 .edit-on .handle { display:inline; }
@@ -115,6 +135,7 @@ details.fold > summary:hover::before { color:var(--ink); }
 
 /* ---------- controls ---------- */
 .ctl { position:relative; display:flex; align-items:center; gap:10px; min-height:40px; border-bottom:1px solid var(--rule); }
+.comp .ctl { border-bottom-color:color-mix(in srgb, var(--g) 35%, var(--rule)); }
 .density-compact .ctl { min-height:30px; font-size:14px; }
 .ctl:last-of-type { border-bottom:0; }
 .ctl .lab { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -172,6 +193,7 @@ details.fold > summary:hover::before { color:var(--ink); }
 .ctl.unlinked .tog .dot { border-color:#000; }
 .ctl.unlinked .tog.on .dot { background:#000; }
 .make-note { font-size:14px; margin:0 0 8px; }
+.about-line { font-size:11px; color:var(--mute); padding:6px 0 0; }
 .bar { position:relative; flex:0 0 45%; height:12px; }
 .bar::before { content:""; position:absolute; left:0; right:0; top:6px; height:1px; background:var(--rule); }
 .bar span { position:absolute; left:0; top:4px; height:5px; background:var(--mute); }
@@ -181,9 +203,9 @@ details.fold > summary:hover::before { color:var(--ink); }
 .pinned .word { font-size:18px; }
 
 /* ---------- build page ---------- */
-.flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:0 32px; }
-.step { border-top:1px solid var(--rule); padding:8px 0 20px; }
-.step h3 { font-size:14px; font-weight:500; margin:0 0 8px; color:var(--mute); }
+.flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:0 16px; align-items:start; }
+.step { border:1px solid var(--line); background:var(--node); padding:12px 14px 16px; margin:0 0 16px; }
+.step h3 { font-size:11px; font-weight:500; letter-spacing:.04em; text-transform:uppercase; margin:0 0 8px; color:var(--mute); }
 .step h3 b { color:var(--ink); font-weight:500; }
 .step.is-current h3 b { color:var(--ctl); }
 .step.locked { opacity:.35; pointer-events:none; }
@@ -200,20 +222,23 @@ details.fold > summary:hover::before { color:var(--ink); }
 .field-row { display:flex; flex-wrap:wrap; gap:0 16px; }
 .field-row .field { flex:1 1 70px; min-width:0; }
 .field input { width:100%; }
-.preview-box { border:1px dashed var(--rule); border-radius:3px; padding:6px 12px; margin:6px 0 12px; }
+.preview-box { border:1px dashed var(--line); border-radius:3px; padding:6px 12px; margin:6px 0 12px; }
 .gcap { display:flex; justify-content:space-between; font-size:12px; color:var(--mute); margin-bottom:6px; }
 .actions { display:flex; gap:24px; flex-wrap:wrap; }
 .act { color:var(--ctl); font-weight:700; padding:10px 0; min-height:44px; }
-.act.main { color:var(--g-hw); }
+.act.main { color:var(--ctl); text-decoration:underline; text-underline-offset:3px; }
 .act[disabled] { color:var(--mute); font-weight:400; cursor:default; }
 
 /* ---------- lists (notes, hub) ---------- */
 .list > div { padding:10px 0; border-bottom:1px solid var(--rule); }
 .list > div:last-child { border-bottom:0; }
 .list time { display:block; font-size:12px; color:var(--mute); }
-.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:0 40px; }
-.sec { margin:0 0 32px; padding-top:8px; border-top:1px solid var(--rule); }
-.sec > summary { font-size:14px; font-weight:500; color:var(--mute); padding:2px 0 8px; }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:0 16px; }
+.sec { margin:0 0 16px; padding:12px 14px 14px; border:1px solid var(--line); background:var(--node); }
+.sec > summary { font-size:11px; font-weight:500; letter-spacing:.04em; text-transform:uppercase; color:var(--ink); padding:2px 0 8px; }
+.sec > summary { padding-left:16px; }
+.sec > summary::before { left:0 !important; }
+.two { align-items:start; }
 table { border-collapse:collapse; width:100%; font-size:14px; }
 td,th { text-align:left; padding:8px 12px 8px 0; border-bottom:1px solid var(--rule); font-weight:400; }
 th { color:var(--mute); font-size:12px; }
@@ -233,9 +258,10 @@ th { color:var(--mute); font-size:12px; }
 .setup input { flex:1 1 200px; min-height:44px; }
 
 #toast { position:fixed; left:50%; bottom:max(20px,env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:200;
-  border:1px solid var(--ink); background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+  border:1px solid var(--line); background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
   padding:10px 14px; font-size:14px; opacity:0; transition:opacity .18s ease-out; pointer-events:none; max-width:92vw; }
 #toast.show { opacity:1; }
+@media (pointer:coarse) { .toolbar::before, .menu-panel, #toast { -webkit-backdrop-filter:none; backdrop-filter:none; } .toolbar::before, .menu-panel, #toast { background:var(--bg); } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 </style>
 </head>
@@ -346,7 +372,7 @@ th { color:var(--mute); font-size:12px; }
 const DEFAULT_HUB = "https://talk-to-me.alllleverwanted.workers.dev";
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const GROUPS = { plain:"Other", sensing:"Sensing", spatial:"Spatial logic", calc:"Calculations", "360":"360 video", video:"Video output", sound:"Sound", audio:"Audio analysis", sim:"Simulator", hw:"Hardware & software" };
+const GROUPS = { plain:"Other", sensing:"Sensing", spatial:"Spatial logic", calc:"Calculations", "360":"360 video", video:"Video output", sound:"Sound", audio:"Live performance", sim:"Simulator", hw:"Hardware & software" };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
 // ---------------- storage: token and layout stay in this browser ----------------
@@ -595,7 +621,18 @@ function tdControls(target, id, spec, body) {
       b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target, base + p.n, [], row, b, false, "button"); }; ws.appendChild(b); });
     row.appendChild(ws); row.dataset.search = pulses.map((p) => p.l + " " + base + p.n).join(" "); body.appendChild(row);
   }
-  const rest = pars.filter((p) => p.s !== "pulse");
+  // the house About page (build number, date, TD build) is one quiet line at the bottom, not three rows
+  const ABOUT = ["build", "date", "touchbuild"], isAbout = (p) => p.ro && ABOUT.includes(p.n);
+  const rest = pars.filter((p) => p.s !== "pulse" && !isAbout(p));
+  const about = pars.filter(isAbout);
+  if (about.length) setTimeout(() => {
+    const line = document.createElement("div"); line.className = "about-line";
+    const v = (n) => tdValue(target, base + n), parts = [];
+    if (v("build") != null && v("build") !== "") parts.push("build " + v("build"));
+    if (v("touchbuild")) parts.push("TD " + v("touchbuild"));
+    if (v("date")) parts.push(String(v("date")).slice(0, 10));
+    if (parts.length) { line.textContent = parts.join(" · "); body.appendChild(line); }
+  });
   const rank = (p) => (p.ro ? 9 : { toggle:1, float:2, int:2, menu:3, strmenu:3, str:4 }[p.s] ?? 8);
   rest.sort((a, b) => rank(a) - rank(b)).forEach((p) => {
     const addr = base + p.n, v0 = tdValue(target, addr);
@@ -1258,10 +1295,11 @@ $$("[data-fold]").forEach((b) => (b.onclick = () => {
 $("#densityBtn").onclick = () => { const on = document.body.classList.toggle("density-compact"); $("#densityBtn").textContent = on ? "Comfortable controls" : "Compact controls"; store.set("compact", on); };
 if (store.get("compact", false)) { document.body.classList.add("density-compact"); $("#densityBtn").textContent = "Comfortable controls"; }
 $("#editBtn").onclick = () => { const on = document.body.classList.toggle("edit-on"); $("#editBtn").textContent = on ? "Done" : "Edit"; if (on && currentPage() !== "live") go("live"); };
-function setTheme(day) { const h = document.documentElement; h.classList.toggle("theme-day", day); h.classList.toggle("theme-night", !day); $("#themeBtn").textContent = day ? "Night" : "Day";
-  $('meta[name="theme-color"]').content = day ? "#ffffff" : "#000000"; store.set("day", day); }
-$("#themeBtn").onclick = () => setTheme(!document.documentElement.classList.contains("theme-day"));
-setTheme(store.get("day", false));
+// Day or night: the head script already chose (saved choice, else local time); the button saves a choice
+function setTheme(day, save) { const h = document.documentElement; h.classList.toggle("theme-day", day); h.classList.toggle("theme-night", !day); $("#themeBtn").textContent = day ? "Night" : "Day";
+  $('meta[name="theme-color"]').content = day ? "#ffffff" : "#000000"; if (save) store.set("theme", day ? "day" : "night"); }
+$("#themeBtn").onclick = () => setTheme(!document.documentElement.classList.contains("theme-day"), true);
+setTheme(document.documentElement.classList.contains("theme-day"), false);
 // group filter, as the catalogue's colour groups
 const hiddenGroups = new Set();
 $("#groupFilter").innerHTML = Object.entries(GROUPS).map(([k, v]) => `<label><input type="checkbox" checked data-g="${k}" style="accent-color:var(--g-${k})"><span style="color:var(--g-${k})">●</span>${v}</label>`).join("");
