@@ -314,8 +314,14 @@ th { color:var(--mute); font-size:12px; }
     <details class="fold sec" open><summary>Targets</summary>
       <table><thead><tr><th>Target</th><th>Connection</th><th>Components</th><th>Last ran</th><th>When</th></tr></thead><tbody id="hubTable"></tbody></table>
     </details>
+    <details class="fold sec" open id="keysSec" hidden><summary id="keysTitle">Keys</summary>
+      <p class="page-note" id="keysNote"></p>
+      <div class="list" id="keysList"></div>
+      <form class="rooms-form" id="keyForm" hidden><input id="keyNew" placeholder="Who or which device, e.g. Anna's phone" autocomplete="off" spellcheck="false" maxlength="40"><button class="act main">Make key</button></form>
+      <div class="room-new" id="keyMade"></div>
+    </details>
     <details class="fold sec" open id="roomsSec" hidden><summary>Rooms</summary>
-      <p class="page-note">A room is a hub of its own: its own targets, phrases and key. Students working on their own get a room; nobody in the lab sees it, and it does not see the lab.</p>
+      <p class="page-note" id="roomsNote">A room is a hub of its own: its own targets, phrases and key. Students working on their own get a room; nobody in the lab sees it, and it does not see the lab.</p>
       <div class="list" id="roomsList"></div>
       <form class="rooms-form" id="roomForm"><input id="roomNew" placeholder="New room, e.g. anna-ben" autocomplete="off" spellcheck="false"><button class="act main">Make room</button></form>
       <div class="room-new" id="roomMade"></div>
@@ -382,6 +388,18 @@ const folded = new Set(layout.folded);
 
 // ---------------- hub data ----------------
 let live = [], states = {}, commands = [], notes = [], hubOk = null;
+// Who this key is: admin (the hub token), member (a key of its own) or room (a room's key)
+let me = { role:"room" };
+async function loadMe() {
+  if (room !== "lab") { me = { role:"room", name:room }; return; }
+  try { const r = await call("/me"); me = r.ok ? r : { role:"room" }; } catch (e) { if (e.auth) authFailed(e.message); }
+  if (currentPage() === "hub") renderHub();
+  if (currentPage() === "live") renderLive();
+}
+const isAdmin = () => me.role === "admin";
+// A member changes only what it made; the admin and anyone in a room (not lab) can change everything.
+const mayChange = (thing) => me.role !== "member" || !!(thing && thing.by && thing.by.id === me.id);
+const byName = (thing) => (thing && thing.by && thing.by.name) || "admin";
 
 async function call(path, method = "GET", body) {
   const res = await fetch(hub.replace(/\/+$/, "") + path, {
@@ -601,18 +619,18 @@ function delBtn(onDel) { const b = document.createElement("button"); b.className
 
 function phraseWord(c, row) {
   const w = document.createElement("span"); w.className = "wordwrap";
-  const b = document.createElement("button"); b.className = "word"; b.textContent = c.phrase; b.title = `${c.target} ${c.address}${argText(c.args)}`;
+  const b = document.createElement("button"); b.className = "word"; b.textContent = c.phrase; b.title = `${c.target} ${c.address}${argText(c.args)}` + (room === "lab" ? ` · by ${byName(c)}` : "");
   b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(c.target, c.address, c.args || [], row, b); };
   const pin = document.createElement("button"); pin.className = "pin" + (layout.pinned.includes(c.phrase) ? " on" : ""); pin.textContent = layout.pinned.includes(c.phrase) ? "★" : "☆";
   pin.title = "Pin to the top of Live";
   pin.onclick = () => { const i = layout.pinned.indexOf(c.phrase); i < 0 ? layout.pinned.push(c.phrase) : layout.pinned.splice(i, 1); saveLayout(); renderLive(); };
   const x = document.createElement("button"); x.className = "pin"; x.textContent = "×"; x.title = "Delete this phrase from the hub";
   x.onclick = () => deletePhrase(c);
-  w.append(b, pin, x); return w;
+  w.append(b, pin); if (mayChange(c)) w.append(x); return w;
 }
 async function deletePhrase(c) {
   if (!confirm(`Delete the phrase “${c.phrase}” from the hub? Every device loses it.`)) return;
-  try { await call("/commands", "DELETE", { phrase:c.phrase }); toast(`Deleted “${c.phrase}”.`); loadCommands(); }
+  try { const r = await call("/commands", "DELETE", { phrase:c.phrase }); toast(r.ok ? `Deleted “${c.phrase}”.` : r.msg || "Not deleted."); loadCommands(); }
   catch (e) { if (e.auth) authFailed(e.message); else toast("Hub unreachable, nothing deleted."); }
 }
 
@@ -926,7 +944,7 @@ async function addToLive() {
     // a phrase lives on the hub: every device and the watch get it
     try {
       const r = await call("/commands", "POST", { phrase, target:ctl.target, address:ctl.addr, args:ctl.args });
-      if (!r.ok) return toast(r.error || r.msg || "Could not save.");
+      if (!r.ok) return toast(r.msg || r.error || "Could not save.");
       if ($("#fPlace").value === "pin" && !layout.pinned.includes(phrase)) layout.pinned.push(phrase);
       await loadCommands();
       toast(`Saved. Say “${phrase}” to run it.`);
@@ -941,7 +959,7 @@ async function addToLive() {
 // ---------------- notes and hub pages ----------------
 function renderNotes() {
   $("#phrases").innerHTML = commands.length
-    ? [...commands].sort((a, b) => a.phrase.localeCompare(b.phrase)).map((p) => `<div><time>${esc(p.target)} · ${esc(p.address)}${esc(argText(p.args))}</time>${esc(p.phrase)}</div>`).join("")
+    ? [...commands].sort((a, b) => a.phrase.localeCompare(b.phrase)).map((p) => `<div><time>${esc(p.target)} · ${esc(p.address)}${esc(argText(p.args))}${room === "lab" ? " · by " + esc(byName(p)) : ""}</time>${esc(p.phrase)}</div>`).join("")
     : `<span class="empty">No phrases yet. Add one under New control.</span>`;
   $("#notes").innerHTML = notes.length
     ? notes.slice().reverse().map((n) => `<div><time>${clock(n.at)}</time>${esc(n.text)}</div>`).join("")
@@ -953,7 +971,7 @@ function renderHub() {
     + `<td class="mute">${t.state && t.state.address ? esc(t.state.address) + (t.state.ok === false ? " (not recognised)" : "") : "–"}</td><td class="mute">${t.state ? clock(t.state.at) : "–"}</td></tr>`).join("")
     : `<tr><td colspan="5" class="mute">Nothing has connected yet.</td></tr>`;
   $("#hubShown").textContent = hub;
-  renderRooms(); renderLog();
+  renderKeys(); renderRooms(); renderLog();
 }
 function renderLog() { $("#log").innerHTML = log.length ? log.map((l) => `<div class="${l.dir}">${l.at}  ${esc(l.text)}</div>`).join("") : `<div class="in">Use a control on Live: what is sent and answered shows here.</div>`; }
 $("#sayForm").onsubmit = async (e) => {
@@ -1020,6 +1038,7 @@ let poll;
 function start() {
   document.body.classList.remove("no-token"); renderRoomMenu();
   go(location.hash.slice(1).split("/")[0] || "live");
+  me = { role:"room" }; loadMe();
   loadTargets(); loadCommands(); loadNotes(); openLive();
   clearInterval(poll); poll = setInterval(() => { if (!document.hidden) loadTargets(); }, 3000);
   clearInterval(ticker); ticker = setInterval(() => { if (!document.hidden) tdSync(); }, 250);
@@ -1054,14 +1073,30 @@ function renderRoomMenu() {
   $("#roomAdd").onclick = () => { $("#roomMenu").open = false; closeLive(); showSetup(); $("#roomName").value = ""; $("#roomName").focus(); };
 }
 const joinLink = (r, k) => location.origin + location.pathname + "#join=" + r + ":" + k;
+// Show a new key once: a join link, a QR code and the key itself (for TD). Used for rooms and member keys.
+function showKeyOnce(el, { title, r, key, td }) {
+  const link = joinLink(r, key);
+  el.innerHTML = `<p class="page-note">${title} The key is shown only now: share the link or the code, then close this.</p>
+    ${(() => { try { return `<div class="qr">${qrSvg(link)}</div>`; } catch { return `<p class="page-note">The link is too long for a code here; copy it instead.</p>`; } })()}
+    <label class="field"><span>Join link: opens the page ${r === "lab" ? "in the lab" : "in room " + esc(r)} on any device</span><input readonly value="${esc(link)}" data-k="link"></label>
+    <label class="field"><span>${esc(td)}</span><input readonly class="mono" value="${esc(key)}"></label>
+    <div class="actions"><button class="act" data-k="copy">Copy link</button>${r !== "lab" ? `<button class="act" data-k="use">Use it on this device too</button>` : ""}<button class="act" data-k="done">Done, hide the key</button></div>`;
+  $("[data-k=copy]", el).onclick = async () => { try { await navigator.clipboard.writeText(link); toast("Link copied."); } catch { $("[data-k=link]", el).select(); } };
+  const use = $("[data-k=use]", el);
+  if (use) use.onclick = () => { rooms[r] = key; saveRooms(); renderRoomMenu(); toast(`${r} added to this device's rooms.`); };
+  $("[data-k=done]", el).onclick = () => { el.innerHTML = ""; };
+}
 async function renderRooms() {
-  const sec = $("#roomsSec"); sec.hidden = room !== "lab";
+  const sec = $("#roomsSec"); sec.hidden = room !== "lab" || me.role === "room";
   $("#roomShown").textContent = room;
-  if (room !== "lab") return;
+  if (sec.hidden) return;
   try {
     const r = await call("/rooms");
     if (!r.ok) { sec.hidden = true; return; }
-    $("#roomsList").innerHTML = r.rooms.length ? r.rooms.map((x) => `<div><time>made ${esc(clock(x.created))}${x.lastUsed ? " · last used " + esc(clock(new Date(x.lastUsed).toISOString())) : " · not used yet"}</time>${esc(x.name)} · <button class="act" data-del="${esc(x.name)}" style="min-height:0;padding:0">Remove</button></div>`).join("")
+    $("#roomsNote").textContent = "A room is a hub of its own: its own targets, phrases and key. Students working on their own get a room; nobody in the lab sees it, and it does not see the lab."
+      + (isAdmin() ? " You see every room and who made it." : ` You have ${r.rooms.length} of ${r.max} rooms.`);
+    $("#roomForm").hidden = !isAdmin() && r.rooms.length >= r.max;
+    $("#roomsList").innerHTML = r.rooms.length ? r.rooms.map((x) => `<div><time>made ${esc(clock(x.created))}${isAdmin() ? " by " + esc(byName(x)) : ""}${x.lastUsed ? " · last used " + esc(clock(new Date(x.lastUsed).toISOString())) : " · not used yet"}</time>${esc(x.name)} · <button class="act" data-reset="${esc(x.name)}" style="min-height:0;padding:0">New key</button> · <button class="act" data-del="${esc(x.name)}" style="min-height:0;padding:0">Remove</button></div>`).join("")
       : `<div class="mute">No rooms yet.</div>`;
     $$("#roomsList [data-del]").forEach((b) => (b.onclick = async () => {
       const n = b.dataset.del;
@@ -1070,23 +1105,78 @@ async function renderRooms() {
       if (d.ok && rooms[n]) { delete rooms[n]; saveRooms(); renderRoomMenu(); }
       renderRooms();
     }));
+    $$("#roomsList [data-reset]").forEach((b) => (b.onclick = async () => {
+      const n = b.dataset.reset;
+      if (!confirm(`Make a new key for room ${n}? The old key stops working at once and everyone in the room is disconnected until they use the new one.`)) return;
+      const d = await call("/rooms/reset", "POST", { name:n });
+      if (!d.ok) return toast(d.msg || "No new key.");
+      if (rooms[n]) { rooms[n] = d.key; saveRooms(); }
+      showKeyOnce($("#roomMade"), { title:`Room <b>${esc(n)}</b> has a new key.`, r:n, key:d.key, td:`Key, for TD (talk_to_me: Room ${n}, Hub Token)` });
+    }));
   } catch (e) { if (e.auth) authFailed(e.message); }
 }
+// Lab keys. Admin: make, rename, reset, remove member keys. Member: see its own name, renew its key.
+async function renderKeys() {
+  const sec = $("#keysSec"); sec.hidden = room !== "lab" || me.role === "room";
+  if (sec.hidden) return;
+  $("#keyForm").hidden = !isAdmin();
+  if (!isAdmin()) {
+    $("#keysTitle").textContent = "My key";
+    $("#keysNote").textContent = "This device uses your own lab key. Renew it if it may have been seen by someone else: this device switches to the new key, other devices with the old key are disconnected.";
+    $("#keysList").innerHTML = `<div><time>Name</time>${esc(me.name || "")} · <button class="act" id="keyRenew" style="min-height:0;padding:0">Renew my key</button></div>`;
+    $("#keyRenew").onclick = async () => {
+      if (!confirm("Make a new key for yourself? The old one stops working at once, also on your other devices.")) return;
+      const d = await call("/keys/renew", "POST", {});
+      if (!d.ok) return toast(d.msg || "Not renewed.");
+      rooms.lab = d.key; token = d.key; saveRooms(); closeLive(); openLive();
+      showKeyOnce($("#keyMade"), { title:"Your new key is in use on this device.", r:"lab", key:d.key, td:"Key, for TD (talk_to_me: Room lab, Hub Token)" });
+    };
+    return;
+  }
+  $("#keysTitle").textContent = "Keys";
+  $("#keysNote").textContent = "Your key is the admin key. Everyone else gets a key of their own: it can be reset or removed without touching anyone else's. What a member made stays when their key is removed.";
+  try {
+    const r = await call("/keys");
+    if (!r.ok) { sec.hidden = true; return; }
+    $("#keysList").innerHTML = r.keys.length ? r.keys.sort((a, b) => a.name.localeCompare(b.name)).map((k) => `<div><time>made ${esc(clock(k.created))}${k.lastUsed ? " · last used " + esc(clock(new Date(k.lastUsed).toISOString())) : " · not used yet"}</time>${esc(k.name)} · <button class="act" data-ren="${esc(k.id)}" style="min-height:0;padding:0">Rename</button> · <button class="act" data-kreset="${esc(k.id)}" style="min-height:0;padding:0">New key</button> · <button class="act" data-kdel="${esc(k.id)}" style="min-height:0;padding:0">Remove</button></div>`).join("")
+      : `<div class="mute">No member keys yet.</div>`;
+    const nameOf = (id) => (r.keys.find((k) => k.id === id) || {}).name || "";
+    $$("#keysList [data-ren]").forEach((b) => (b.onclick = async () => {
+      const name = prompt("New name", nameOf(b.dataset.ren)); if (!name) return;
+      const d = await call("/keys", "PATCH", { id:b.dataset.ren, name }); toast(d.ok ? "Renamed." : d.msg || "Not renamed."); renderKeys();
+    }));
+    $$("#keysList [data-kreset]").forEach((b) => (b.onclick = async () => {
+      const n = nameOf(b.dataset.kreset);
+      if (!confirm(`Make a new key for ${n}? The old one stops working at once and their devices are disconnected.`)) return;
+      const d = await call("/keys/reset", "POST", { id:b.dataset.kreset });
+      if (!d.ok) return toast(d.msg || "No new key.");
+      showKeyOnce($("#keyMade"), { title:`New key for <b>${esc(n)}</b>.`, r:"lab", key:d.key, td:"Key, for TD (talk_to_me: Room lab, Hub Token)" });
+      renderKeys();
+    }));
+    $$("#keysList [data-kdel]").forEach((b) => (b.onclick = async () => {
+      const n = nameOf(b.dataset.kdel);
+      if (!confirm(`Remove the key for ${n}? It stops working at once. Their phrases and rooms stay.`)) return;
+      const d = await call("/keys", "DELETE", { id:b.dataset.kdel }); toast(d.msg || (d.ok ? "Removed." : "Not removed.")); renderKeys();
+    }));
+  } catch (e) { if (e.auth) authFailed(e.message); }
+}
+$("#keyForm").onsubmit = async (e) => {
+  e.preventDefault(); const name = $("#keyNew").value.trim();
+  if (!name) return toast("Give the key a name, e.g. Anna's phone.");
+  try {
+    const d = await call("/keys", "POST", { name });
+    if (!d.ok) return toast(d.msg || "Not made.");
+    showKeyOnce($("#keyMade"), { title:`Key for <b>${esc(d.name)}</b> is made.`, r:"lab", key:d.key, td:"Key, for TD (talk_to_me: Room lab, Hub Token)" });
+    $("#keyNew").value = ""; renderKeys();
+  } catch (err) { err.auth ? authFailed(err.message) : toast("Hub unreachable."); }
+};
 $("#roomForm").onsubmit = async (e) => {
   e.preventDefault(); const name = $("#roomNew").value.trim().toLowerCase();
   if (!ROOM_RE.test(name) || name === "lab") return toast("A room name is 2 to 32 lowercase letters, digits or dashes, and not lab.");
   try {
     const r = await call("/rooms", "POST", { name });
     if (!r.ok) return toast(r.msg || r.error || "Not made.");
-    const link = joinLink(r.room, r.key);
-    $("#roomMade").innerHTML = `<p class="page-note">Room <b>${esc(r.room)}</b> is made. Its key is shown only now: share the link or the code, then close this.</p>
-      ${(() => { try { return `<div class="qr">${qrSvg(link)}</div>`; } catch { return `<p class="page-note">The link is too long for a code here; copy it instead.</p>`; } })()}
-      <label class="field"><span>Join link: opens the page in that room on any device</span><input readonly value="${esc(link)}" id="roomLink"></label>
-      <label class="field"><span>Key, for TD (talk_to_me: Room ${esc(r.room)}, Hub Token)</span><input readonly class="mono" value="${esc(r.key)}"></label>
-      <div class="actions"><button class="act" id="roomCopy">Copy link</button><button class="act" id="roomJoin">Use it on this device too</button><button class="act" id="roomDone">Done, hide the key</button></div>`;
-    $("#roomCopy").onclick = async () => { try { await navigator.clipboard.writeText(link); toast("Link copied."); } catch { $("#roomLink").select(); } };
-    $("#roomJoin").onclick = () => { rooms[r.room] = r.key; saveRooms(); renderRoomMenu(); toast(`${r.room} added to this device's rooms.`); };
-    $("#roomDone").onclick = () => { $("#roomMade").innerHTML = ""; };
+    showKeyOnce($("#roomMade"), { title:`Room <b>${esc(r.room)}</b> is made.`, r:r.room, key:r.key, td:`Key, for TD (talk_to_me: Room ${r.room}, Hub Token)` });
     $("#roomNew").value = ""; renderRooms();
   } catch (err) { err.auth ? authFailed(err.message) : toast("Hub unreachable."); }
 };
