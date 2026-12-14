@@ -579,7 +579,8 @@ function renderCtl(ctl, onDel) {
     }
     case "slider": {
       row = ctlRow("slider");
-      const fmt = (v) => (Math.abs(ctl.max - ctl.min) > 10 ? Math.round(v) : (+v).toFixed(2)) + (ctl.unit || "");
+      const pct = ctl.min === 0 && ctl.max === 1;   // 0 to 1 (a playhead, an opacity): shown as a percentage
+      const fmt = (v) => pct ? Math.round(v * 100) + "%" : (Math.abs(ctl.max - ctl.min) > 10 ? Math.round(v) : (+v).toFixed(2)) + (ctl.unit || "");
       row.innerHTML = `<div class="row">${lab(ctl.label)}<span class="val num"></span></div><div class="track" title="${esc(addr)} · double-click: default"><span class="fill"></span><span class="def"></span><span class="knob"></span></div>`;
       const tr = $(".track", row), val = $(".val", row), span = (ctl.max - ctl.min) || 1;
       const show = () => { const p = (ctl.v - ctl.min) / span * 100; $(".fill", tr).style.width = p + "%"; $(".knob", tr).style.left = p + "%"; val.textContent = fmt(ctl.v); };
