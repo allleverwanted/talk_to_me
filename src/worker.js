@@ -328,6 +328,9 @@ export class Hub {
     if (!ws) return false;
     try {
       ws.send(JSON.stringify(payload));
+      // TD's WebSocket DAT holds back the last of several messages that arrive in one packet
+      // until the next packet comes (found 2026-12-14). A trailing nudge is what gets held instead.
+      ws.send(NUDGE);
       return true;
     } catch (_) {
       return false;
@@ -370,6 +373,8 @@ function createFor(d) {
 function describeFor(d) {
   return d.comp ? { type: "describe", comp: String(d.comp) } : null;
 }
+
+const NUDGE = JSON.stringify({ type: "nudge" });
 
 // Tag for control-page sockets; never a target name.
 const PAGE = "~page";
