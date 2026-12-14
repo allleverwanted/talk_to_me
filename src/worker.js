@@ -7,9 +7,18 @@
 //  - checks a token on every request
 //
 // Rooms: every route and /ws take ?room=<name> (or header X-Room); no room = "lab".
-// Each room is its own Durable Object with its own key; lab's key is HUB_TOKEN.
-//   POST /rooms {name}   (lab key, room lab) make a room; answers its key once
-//   GET  /rooms          list rooms;  DELETE /rooms {name}  remove a room and everything in it
+// Each room is its own Durable Object with its own key.
+// Lab keys: HUB_TOKEN is the admin key; members each have their own key (only its hash is kept).
+//   GET  /me                       who this key is: {role:"admin"|"member"|"room", id, name}
+//   POST /keys {name}              (admin) make a member key, shown once;  GET /keys  list
+//   PATCH /keys {id,name}          (admin) rename;  POST /keys/reset {id}  (admin) new key, old one dead
+//   DELETE /keys {id}              (admin) remove;  POST /keys/renew  (a member) a new key for itself
+//   POST /rooms {name}             (lab, admin or member; a member owns at most 3) make a room; its key once
+//   GET  /rooms                    admin: every room; member: its own
+//   POST /rooms/reset {name}       (owner or admin) new room key; the old one and its connections end
+//   DELETE /rooms {name}           (owner or admin) remove a room and everything in it
+//   GET|POST /settings             (admin) a shared JSON blob, for later (shared layout)
+// Phrases remember who made them (by); a member changes or deletes only its own, the admin any.
 // Routes (all need header "X-Key: <the room's key>" or ?key=):
 //   GET  /ping                              health check
 //   POST /command  {target,address,args}    send a command to a target now
@@ -64,11 +73,15 @@ export class Hub {
       return this.handleSocketUpgrade(request, url);
     }
 
-    if (!(await this.authorized(request, url))) {
+    this.who = await this.identify(request, url);
+    if (!this.who) {
       return json({ ok: false, error: "bad key", msg: this.room === "lab" ? "The hub token is wrong." : `Wrong key, or no room called ${this.room}.` }, 401);
     }
 
-    if (url.pathname === "/rooms") return this.rooms(request);
+    if (url.pathname === "/me") return json({ ok: true, ...this.who });
+    if (url.pathname === "/rooms" || url.pathname === "/rooms/reset") return this.rooms(request, url);
+    if (url.pathname.startsWith("/keys")) return this.keys(request, url);
+    if (url.pathname === "/settings") return this.settings(request);
 
     if (url.pathname === "/ping") {
       return json({ ok: true, msg: "ok", targets: this.connectedTargets() });
@@ -86,7 +99,9 @@ export class Hub {
         return json({ ok: false, error: "need phrase, target, address" }, 400);
       }
       const commands = (await this.state.storage.get("commands")) || {};
-      commands[normalize(phrase)] = { phrase, target, address, args: args || [] };
+      const k = normalize(phrase);
+      if (commands[k] && !this.mayChange(commands[k])) return this.notYours(commands[k]);
+      commands[k] = { phrase, target, address, args: args || [], by: this.byline() };
       await this.state.storage.put("commands", commands);
       return json({ ok: true, msg: `saved: ${phrase}` });
     }
@@ -94,7 +109,9 @@ export class Hub {
     if (url.pathname === "/commands" && request.method === "DELETE") {
       const body = await readBody(request);
       const commands = (await this.state.storage.get("commands")) || {};
-      delete commands[normalize(body.phrase || "")];
+      const k = normalize(body.phrase || "");
+      if (commands[k] && !this.mayChange(commands[k])) return this.notYours(commands[k]);
+      delete commands[k];
       await this.state.storage.put("commands", commands);
       return json({ ok: true });
     }
@@ -179,48 +196,153 @@ export class Hub {
     return json({ ok: false, error: "unknown path" }, 404);
   }
 
-  // Lab: the hub token. Any other room: the key made when the room was created (only its hash is kept).
-  async authorized(request, url) {
+  // Who a key is, or null. Lab: the hub token is the admin, member keys are looked up by hash.
+  // Any other room: the key made when the room was created (only its hash is kept).
+  async identify(request, url) {
     const given = request.headers.get("X-Key") || url.searchParams.get("key") || "";
-    if (!given) return false;
-    if (this.room === "lab") return given === this.env.HUB_TOKEN;
+    if (!given) return null;
+    const now = Date.now();
+    if (this.room === "lab") {
+      if (given === this.env.HUB_TOKEN) return ADMIN;
+      const hash = await sha256(given);
+      const keys = (await this.state.storage.get("keys")) || {};
+      const id = Object.keys(keys).find((k) => keys[k].hash === hash);
+      if (!id) return null;
+      if (now - (keys[id].lastUsed || 0) > 3600e3) { keys[id].lastUsed = now; await this.state.storage.put("keys", keys); }   // at most one write an hour
+      return { role: "member", id, name: keys[id].name };
+    }
     const hash = await this.state.storage.get("keyHash");
-    if (!hash || (await sha256(given)) !== hash) return false;
-    const now = Date.now(), last = (await this.state.storage.get("lastUsed")) || 0;
-    if (now - last > 3600e3) await this.state.storage.put("lastUsed", now);   // at most one write an hour
-    return true;
+    if (!hash || (await sha256(given)) !== hash) return null;
+    const last = (await this.state.storage.get("lastUsed")) || 0;
+    if (now - last > 3600e3) await this.state.storage.put("lastUsed", now);
+    return { role: "room", id: "room", name: this.room };
   }
 
-  // Admin, lab key in room lab only: make, list and remove rooms.
-  async rooms(request) {
+  isAdmin() { return this.who && this.who.role === "admin"; }
+  byline() { return { id: this.who.id, name: this.who.name }; }
+  // A member changes only what it made; the admin (and anyone in a room other than lab) anything.
+  // Things made before owners were recorded count as the admin's.
+  mayChange(thing) {
+    if (!this.who || this.who.role !== "member") return true;
+    return !!(thing && thing.by && thing.by.id === this.who.id);
+  }
+  notYours(thing) {
+    const by = (thing && thing.by && thing.by.name) || "admin";
+    return json({ ok: false, error: "not yours", msg: `That was made by ${by}; only they or the admin can change it.` }, 403);
+  }
+  adminOnly() { return json({ ok: false, error: "admin only", msg: "Only the admin key can do that." }, 403); }
+
+  // Lab member keys. The admin makes, renames, resets and removes them; a member can renew its own.
+  async keys(request, url) {
+    if (this.room !== "lab") return json({ ok: false, error: "keys are managed from the lab" }, 403);
+    const keys = (await this.state.storage.get("keys")) || {};
+    const body = request.method === "GET" ? {} : await readBody(request);
+    if (url.pathname === "/keys/renew" && request.method === "POST") {
+      if (this.who.role !== "member") return json({ ok: false, error: "not a member key", msg: "Only a member key can renew itself; the admin key is the hub token." }, 400);
+      const key = newKey();
+      keys[this.who.id].hash = await sha256(key);
+      await this.state.storage.put("keys", keys);
+      this.closeSocketsOf(this.who.id, "key renewed");
+      return json({ ok: true, id: this.who.id, name: this.who.name, key, msg: "New key made; the old one no longer works." });
+    }
+    if (!this.isAdmin()) return this.adminOnly();
+    if (url.pathname === "/keys" && request.method === "GET") {
+      return json({ ok: true, keys: Object.entries(keys).map(([id, k]) => ({ id, name: k.name, created: k.created, lastUsed: k.lastUsed || null })) });
+    }
+    if (url.pathname === "/keys" && request.method === "POST") {
+      const name = cleanName(body.name);
+      if (!name) return json({ ok: false, error: "bad name", msg: "Give the key a name, e.g. Anna's phone (1 to 40 characters)." }, 400);
+      const id = newKey().slice(0, 8), key = newKey();
+      keys[id] = { name, hash: await sha256(key), created: new Date().toISOString(), lastUsed: null };
+      await this.state.storage.put("keys", keys);
+      return json({ ok: true, id, name, key, msg: `Key for ${name} made. It is shown once.` });
+    }
+    const id = String(body.id || "");
+    if (!keys[id]) return json({ ok: false, error: "unknown key", msg: "No such key." }, 404);
+    if (url.pathname === "/keys" && request.method === "PATCH") {
+      const name = cleanName(body.name);
+      if (!name) return json({ ok: false, error: "bad name", msg: "A name is 1 to 40 characters." }, 400);
+      keys[id].name = name;
+      await this.state.storage.put("keys", keys);
+      return json({ ok: true, id, name });
+    }
+    if (url.pathname === "/keys/reset" && request.method === "POST") {
+      const key = newKey();
+      keys[id].hash = await sha256(key);
+      await this.state.storage.put("keys", keys);
+      this.closeSocketsOf(id, "key reset");
+      return json({ ok: true, id, name: keys[id].name, key, msg: `New key for ${keys[id].name}; the old one no longer works.` });
+    }
+    if (url.pathname === "/keys" && request.method === "DELETE") {
+      const name = keys[id].name;
+      delete keys[id];
+      await this.state.storage.put("keys", keys);
+      this.closeSocketsOf(id, "key removed");
+      return json({ ok: true, msg: `Key for ${name} removed. What it made stays.` });
+    }
+    return json({ ok: false, error: "method" }, 405);
+  }
+
+  // Close every connection that was opened with one member key (TD or page).
+  closeSocketsOf(id, reason) {
+    for (const ws of this.state.getWebSockets(KEY_TAG + id)) { try { ws.close(1000, reason); } catch (_) {} }
+  }
+
+  // Rooms, from the lab: the admin manages all; a member makes up to MAX_ROOMS and manages its own.
+  async rooms(request, url) {
     if (this.room !== "lab") return json({ ok: false, error: "rooms are managed from the lab" }, 403);
     const list = (await this.state.storage.get("rooms")) || {};
+    const owner = (r) => r.by || { id: "admin", name: "admin" };
     if (request.method === "GET") {
-      const rooms = await Promise.all(Object.entries(list).map(async ([name, r]) => {
+      const visible = Object.entries(list).filter(([, r]) => this.isAdmin() || owner(r).id === this.who.id);
+      const rooms = await Promise.all(visible.map(async ([name, r]) => {
         let lastUsed = null;
         try { lastUsed = (await (await roomStub(this.env, name).fetch(internalUrl("/_info"), { headers: { [ROOM_HEADER]: name } })).json()).lastUsed || null; } catch (_) {}
-        return { name, created: r.created, lastUsed };
+        return { name, created: r.created, lastUsed, by: owner(r) };
       }));
-      return json({ ok: true, rooms });
+      return json({ ok: true, rooms, max: this.isAdmin() ? null : MAX_ROOMS });
     }
     const body = await readBody(request);
     const name = String(body.name || "").trim().toLowerCase();
     if (!ROOM_NAME.test(name) || name === "lab") return json({ ok: false, error: "bad name", msg: "A room name is 2 to 32 lowercase letters, digits or dashes, and not lab." }, 400);
-    if (request.method === "POST") {
+    if (url.pathname === "/rooms" && request.method === "POST") {
       if (list[name]) return json({ ok: false, error: "exists", msg: `There is already a room called ${name}.` }, 409);
-      const bytes = crypto.getRandomValues(new Uint8Array(16));
-      const key = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (!this.isAdmin()) {
+        const mine = Object.values(list).filter((r) => owner(r).id === this.who.id).length;
+        if (mine >= MAX_ROOMS) return json({ ok: false, error: "room limit", msg: `You already have ${MAX_ROOMS} rooms. Remove one first, or ask the admin.` }, 403);
+      }
+      const key = newKey();
       await roomStub(this.env, name).fetch(internalUrl("/_init"), { method: "POST", headers: { [ROOM_HEADER]: name }, body: JSON.stringify({ keyHash: await sha256(key) }) });
-      list[name] = { created: new Date().toISOString() };
+      list[name] = { created: new Date().toISOString(), by: this.byline() };
       await this.state.storage.put("rooms", list);
       return json({ ok: true, room: name, key, msg: `Room ${name} made. Its key is shown once.` });
     }
-    if (request.method === "DELETE") {
-      if (!list[name]) return json({ ok: false, error: "unknown room", msg: `No room called ${name}.` }, 404);
+    if (!list[name]) return json({ ok: false, error: "unknown room", msg: `No room called ${name}.` }, 404);
+    if (!this.isAdmin() && owner(list[name]).id !== this.who.id) return this.notYours(list[name]);
+    if (url.pathname === "/rooms/reset" && request.method === "POST") {
+      const key = newKey();
+      await roomStub(this.env, name).fetch(internalUrl("/_rekey"), { method: "POST", headers: { [ROOM_HEADER]: name }, body: JSON.stringify({ keyHash: await sha256(key) }) });
+      return json({ ok: true, room: name, key, msg: `New key for room ${name}; the old one no longer works.` });
+    }
+    if (url.pathname === "/rooms" && request.method === "DELETE") {
       await roomStub(this.env, name).fetch(internalUrl("/_wipe"), { method: "POST", headers: { [ROOM_HEADER]: name } });
       delete list[name];
       await this.state.storage.put("rooms", list);
       return json({ ok: true, msg: `Room ${name} removed.` });
+    }
+    return json({ ok: false, error: "method" }, 405);
+  }
+
+  // Lab settings: admin only (members neither see nor change them).
+  async settings(request) {
+    if (this.room !== "lab" || !this.isAdmin()) return this.adminOnly();
+    if (request.method === "GET") return json({ ok: true, settings: (await this.state.storage.get("settings")) || {} });
+    if (request.method === "POST") {
+      const body = await readBody(request);
+      const settings = body && typeof body.settings === "object" && body.settings ? body.settings : {};
+      if (JSON.stringify(settings).length > 64000) return json({ ok: false, error: "too big", msg: "Settings are limited to 64 kB." }, 413);
+      await this.state.storage.put("settings", settings);
+      return json({ ok: true });
     }
     return json({ ok: false, error: "method" }, 405);
   }
@@ -231,6 +353,12 @@ export class Hub {
     if (url.pathname === "/_init") {
       const { keyHash } = await request.json();
       await this.state.storage.put("keyHash", keyHash);
+      return json({ ok: true });
+    }
+    if (url.pathname === "/_rekey") {
+      const { keyHash } = await request.json();
+      await this.state.storage.put("keyHash", keyHash);
+      for (const ws of this.state.getWebSockets()) { try { ws.close(1000, "room key reset"); } catch (_) {} }
       return json({ ok: true });
     }
     if (url.pathname === "/_info") return json({ ok: true, lastUsed: (await this.state.storage.get("lastUsed")) || null });
@@ -246,13 +374,16 @@ export class Hub {
     if (request.headers.get("Upgrade") !== "websocket") {
       return json({ ok: false, error: "expected websocket" }, 400);
     }
-    if (!(await this.authorized(request, url))) {
+    const who = await this.identify(request, url);
+    if (!who) {
       return json({ ok: false, error: "bad key", msg: "Wrong key for this room." }, 401);
     }
+    // A member's connections also carry its key, so resetting or removing the key ends them.
+    const keyTags = who.role === "member" ? [KEY_TAG + who.id] : [];
     const pair = new WebSocketPair();
     if (url.searchParams.get("role") === "page") {
       const [client, server] = Object.values(pair);
-      this.state.acceptWebSocket(server, [PAGE]); // many pages may watch at once
+      this.state.acceptWebSocket(server, [PAGE, ...keyTags]); // many pages may watch at once
       return new Response(null, { status: 101, webSocket: client });
     }
     const target = url.searchParams.get("target");
@@ -267,7 +398,7 @@ export class Hub {
       try { old.close(1000, "replaced by new connection"); } catch (_) {}
     }
 
-    this.state.acceptWebSocket(server, [target]); // hibernatable
+    this.state.acceptWebSocket(server, [target, ...keyTags]); // hibernatable; the first tag is the target
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -339,6 +470,17 @@ export class Hub {
 }
 
 const KINDS = ["toggle", "slider", "menu", "button"];
+
+const ADMIN = { role: "admin", id: "admin", name: "admin" };
+const MAX_ROOMS = 3;          // rooms one member may own
+const KEY_TAG = "~key:";      // socket tag: which member key opened it
+function newKey() {
+  return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function cleanName(n) {
+  const t = String(n || "").replace(/\s+/g, " ").trim();
+  return t.length >= 1 && t.length <= 40 ? t : "";
+}
 
 // Rooms: one Durable Object each, EU only. "lab" keeps the first object, named "main", and its data.
 const ROOM_NAME = /^[a-z0-9-]{2,32}$/;
@@ -432,7 +574,7 @@ function normalize(text) {
 // Safe to allow any origin: every route still needs the token.
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "X-Key, X-Room, Content-Type",
   "Access-Control-Max-Age": "86400",
 };
