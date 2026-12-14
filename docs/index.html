@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="theme-night">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,149 +8,332 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Talk to me</title>
 <style>
-  /* Collection look: ink on dark, Arial, hairlines, plain words as controls,
-     orange (the talk_to_me group colour) only as an accent. Square corners, no filled boxes. */
-  :root {
-    --bg: #000; --text: #fff; --muted: #8c8c8c; --rule: rgba(255,255,255,.22);
-    --accent: #ff9100; --ok: #00ff00; --bad: #ff1744; --m: 40px;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 16px/1.45 Arial, Helvetica, sans-serif; -webkit-text-size-adjust: 100%; }
-  main { max-width: 760px; margin: 0 auto; padding: max(var(--m), env(safe-area-inset-top)) var(--m) 64px; }
-  @media (max-width: 760px) { :root { --m: 20px; } }
-  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
-  h1 { font-size: 22px; font-weight: 500; margin: 0; }
-  h2 { font-size: 13px; font-weight: 500; letter-spacing: .04em; color: var(--muted);
-    margin: 36px 0 4px; padding-top: 10px; border-top: 1px solid var(--rule); }
-  section { padding: 0; }
-  .row { display: flex; gap: 8px 24px; flex-wrap: wrap; align-items: flex-end; }
-  input, select { background: transparent; color: var(--text); border: 0; border-bottom: 1px solid var(--rule);
-    border-radius: 0; padding: 10px 0; font: inherit; min-width: 0; min-height: 44px; }
-  input::placeholder { color: var(--muted); }
-  input:focus { outline: none; border-bottom-color: var(--accent); }
-  button { font: inherit; background: transparent; color: var(--text); border: 0; border-radius: 0;
-    padding: 10px 0; min-height: 44px; cursor: pointer; }
-  button:hover { font-weight: 700; }
-  button:focus-visible, .cmd:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
-  button.primary { color: var(--accent); font-weight: 700; }
-  button.ghost { color: var(--muted); }
-  .grow { flex: 1 1 160px; }
-  .pill { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
-  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--muted); }
-  .dot.ok { background: var(--ok); border-color: var(--ok); }      /* filled: connected */
-  .dot.bad { border-color: var(--bad); }                           /* ring only: not there */
-  .targets { display: grid; }
-  .target { display: flex; justify-content: space-between; gap: 12px; align-items: baseline;
-    padding: 10px 0; border-bottom: 1px solid var(--rule); }
-  .target b { font-weight: 500; display: inline-flex; align-items: center; gap: 10px; }
-  .target span { color: var(--muted); font-size: 14px; text-align: right; }
-  .grid { display: grid; }
-  .cmd { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-    text-align: left; width: 100%; padding: 12px 48px 12px 0; border-bottom: 1px solid var(--rule); }
-  .cmd:hover { font-weight: inherit; }
-  .cmd .name { font-size: 18px; font-weight: 500; transition: color .18s ease-out; }
-  .cmd:hover .name { font-weight: 700; }
-  .cmd .meta { font-size: 13px; color: var(--muted); word-break: break-all; }
-  .cmd .del { position: absolute; top: 0; right: 0; width: 44px; height: 100%; display: flex;
-    align-items: center; justify-content: flex-end; font-size: 20px; color: var(--muted); }
-  .cmd .del:hover { color: var(--bad); }
-  .cmd.flash .name { color: var(--accent); font-weight: 700; }
-  .cmd.fail .name { color: var(--bad); }
-  .target:last-child, .cmd:last-child, .note:last-child { border-bottom: 0; }
-  .empty { color: var(--muted); display: block; padding: 10px 0; }
-  #toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-    background: #000; border: 1px solid var(--rule); padding: 12px 16px; max-width: 92vw;
-    opacity: 0; transition: opacity .18s ease-out; pointer-events: none; }
-  #toast.show { opacity: 1; }
-  .notes { display: grid; max-height: 320px; overflow: auto; }
-  .note { border-bottom: 1px solid var(--rule); padding: 10px 0; }
-  .note time { display: block; color: var(--muted); font-size: 13px; }
-  .hint { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
-  details summary { cursor: pointer; color: var(--muted); padding: 10px 0; min-height: 44px; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-  [hidden] { display: none !important; }
+/* Talk to me control page.
+   Look: the research catalogue toolbar and panels (thin rules, 14 px text buttons, frosted overlays,
+   square corners, 3 px group frames) on the collection's dark TD-panel ground.
+   Colour: group colour marks a component; blue marks what you can operate (controls blue,
+   measurements grey); red is record / error; green dot is live. */
+:root {
+  --bg:#000; --ink:#fff; --mute:#8c8c8c; --rule:rgba(255,255,255,.22); --hover:#222;
+  --frost:rgba(0,0,0,.5); --ctl:#4d8dff; --ok:#00ff00; --bad:#ff1744; --rec:#ff1744; --m:40px;
+  --g-sensing:#00ff00; --g-spatial:#7a6cff; --g-calc:#8f80d0; --g-360:#00e5ff; --g-video:#fbff00;
+  --g-sound:#ff1744; --g-audio:#ff8ba1; --g-sim:#fffb99; --g-hw:#ff9100; --g-plain:#aab5c4;
+}
+.theme-day {
+  --bg:#fff; --ink:#000; --mute:#5c5c5c; --rule:#c4c4c4; --hover:#eee; --frost:rgba(255,255,255,.55);
+  --ctl:#2979ff; --ok:#00c853; --g-sensing:#00c853; --g-spatial:#1e00a0; --g-360:#00a6bd; --g-video:#b8a800;
+  --g-sim:#b3a900; --g-plain:#808080; --g-calc:#6a58c0;
+}
+* { box-sizing:border-box; }
+html,body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 Arial,Helvetica,sans-serif; -webkit-text-size-adjust:100%; }
+button { font:inherit; color:inherit; background:transparent; border:0; border-radius:0; padding:0; cursor:pointer; }
+input,select,textarea { font:inherit; color:var(--ink); background:transparent; border:0; border-bottom:1px solid var(--rule); border-radius:0; padding:8px 0; min-width:0; }
+select option { background:var(--bg); color:var(--ink); }
+input::placeholder { color:var(--mute); }
+input:focus,textarea:focus,select:focus { outline:none; border-bottom-color:var(--ctl); }
+:focus-visible { outline:1px solid var(--ctl); outline-offset:2px; }
+.mute { color:var(--mute); }
+.num { font-variant-numeric:tabular-nums; }
+.mono { font-family:Menlo,Consolas,monospace; font-size:12px; }
+[hidden] { display:none !important; }
+
+/* ---------- toolbar (catalogue) ---------- */
+.toolbar { position:fixed; top:0; left:0; right:0; z-index:100; display:flex; align-items:center; gap:0;
+  min-height:30px; padding:0 4px; border:1px solid var(--ink); font-size:14px; isolation:isolate; overflow-x:auto; scrollbar-width:none; }
+.toolbar::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--frost);
+  -webkit-backdrop-filter:blur(14px) saturate(140%); backdrop-filter:blur(14px) saturate(140%); }
+.toolbar > * { flex:0 0 auto; }
+.tb { padding:2px 6px; font-size:14px; white-space:nowrap; line-height:24px; }
+.tb:hover, .tb.is-active, details[open] > summary.tb { background:var(--hover); }
+.tb.is-active { font-weight:700; }
+.brand { font-weight:600; padding:2px 8px; white-space:nowrap; }
+.sep { width:1px; align-self:stretch; background:var(--rule); margin:4px 4px; }
+.spacer { flex:1 1 auto; }
+.toolbar input.search { width:150px; border:0; padding:2px 6px; font-size:14px; }
+details.menu { position:relative; }
+details.menu > summary { list-style:none; cursor:pointer; user-select:none; }
+details.menu > summary::-webkit-details-marker { display:none; }
+details.menu > summary::after { content:" ▾"; }
+details.menu[open] > summary::after { content:" ▴"; }
+.menu-panel { position:fixed; margin-top:3px; z-index:120; min-width:200px; display:flex; flex-direction:column;
+  padding:6px; border:1px solid var(--ink); background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
+.menu-panel button, .menu-panel label { text-align:left; padding:6px 6px; font-size:14px; white-space:nowrap; display:flex; gap:8px; align-items:center; cursor:pointer; }
+.menu-panel button:hover, .menu-panel label:hover { background:var(--hover); }
+.menu-panel hr { border:0; border-top:1px solid var(--rule); width:100%; margin:4px 0; }
+.edit-on .tb#editBtn { color:var(--bg); background:var(--g-hw); font-weight:700; }
+@media (pointer:coarse) { .toolbar { min-height:44px; } .tb { line-height:36px; padding:2px 10px; } }
+
+/* ---------- page ---------- */
+main { padding:calc(30px + var(--m)) var(--m) 80px; max-width:1680px; margin:0 auto; }
+@media (max-width:760px) {
+  :root { --m:20px; }
+  .toolbar { flex-wrap:wrap; overflow:visible; }
+  .toolbar .spacer, .toolbar .sep { display:none; }
+  .toolbar input.search { flex:1 1 120px; }
+  main { padding-top:calc(96px + var(--m)); }
+}
+.no-token .toolbar [data-page], .no-token .toolbar details.menu, .no-token .toolbar .search, .no-token #editBtn { display:none; }
+.page-note { color:var(--mute); font-size:14px; margin:0 0 20px; max-width:70ch; }
+.edit-banner { display:none; margin:0 0 20px; padding:8px 0; border-top:1px solid var(--g-hw); border-bottom:1px solid var(--g-hw); color:var(--g-hw); font-size:14px; }
+.edit-on .edit-banner { display:block; }
+.empty { color:var(--mute); padding:10px 0; display:block; }
+
+/* collapsible headings, markdown style: a caret in the margin, click the title */
+details.fold > summary { list-style:none; cursor:pointer; position:relative; }
+details.fold > summary::-webkit-details-marker { display:none; }
+details.fold > summary::before { content:"›"; position:absolute; left:-18px; top:0; width:14px; color:var(--mute);
+  transition:transform .18s ease-out; transform-origin:40% 55%; font-weight:400; }
+details.fold[open] > summary::before { transform:rotate(90deg); }
+details.fold > summary:hover::before { color:var(--ink); }
+.h1 { font-size:22px; font-weight:500; margin:0; padding:6px 0; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+.h1 .meta { font-size:14px; font-weight:400; color:var(--mute); }
+.target { margin:0 0 36px; padding-top:8px; border-top:1px solid var(--rule); }
+.target.offline .cols { opacity:.38; filter:grayscale(1); }
+.target.offline .cols .ctl :is(.word,.tog,.menu-w,.track) { pointer-events:none; }
+
+/* columns: components flow like a masonry; one column on a phone */
+.cols { columns:300px; column-gap:32px; margin-top:12px; }
+.density-compact .cols { columns:230px; column-gap:20px; }
+
+/* component frame: catalogue group (3 px radius, border in group colour, title in group colour) */
+.comp { break-inside:avoid; margin:0 0 28px; padding-top:20px; position:relative; }
+.comp > details > summary { position:absolute; top:0; left:0; right:0; font-size:14px; font-weight:500; color:var(--g); display:flex; justify-content:space-between; gap:8px; }
+.comp > details > summary .addr { color:var(--mute); font-weight:400; font-size:12px; opacity:0; transition:opacity .18s; }
+.comp:hover > details > summary .addr, .edit-on .comp > details > summary .addr { opacity:1; }
+.comp .body { border:1px solid var(--g); border-radius:3px; padding:6px 12px 10px; }
+.density-compact .comp .body { padding:2px 8px 6px; }
+.comp > details:not([open]) > summary { position:static; padding-bottom:2px; border-bottom:1px solid var(--g); }
+.comp > details:not([open]) { margin-top:-20px; }
+.handle { display:none; cursor:grab; color:var(--mute); margin-right:6px; }
+.edit-on .handle { display:inline; }
+.comp.dragging { opacity:.4; }
+.comp.drop-before { box-shadow:0 -3px 0 var(--g-hw); }
+.edit-only { display:none !important; }
+.edit-on .edit-only { display:flex !important; }
+.groupset { align-items:center; gap:10px; font-size:12px; color:var(--mute); border-bottom:1px solid var(--rule); padding:2px 0 4px; }
+.groupset select { font-size:12px; padding:2px 0; flex:1; }
+
+/* ---------- controls ---------- */
+.ctl { position:relative; display:flex; align-items:center; gap:10px; min-height:40px; border-bottom:1px solid var(--rule); }
+.density-compact .ctl { min-height:30px; font-size:14px; }
+.ctl:last-of-type { border-bottom:0; }
+.ctl .lab { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ctl .val { color:var(--mute); font-size:14px; }
+.ctl .del { display:none; position:absolute; right:-6px; top:4px; width:32px; height:32px; color:var(--mute); font-size:18px; }
+.edit-on .ctl .del { display:block; }
+.edit-on .ctl { padding-right:28px; }
+.edit-on .ctl .del:hover { color:var(--bad); }
+.ctl .ack { position:absolute; right:0; top:2px; font-size:11px; color:var(--mute); opacity:0; transition:opacity .18s; pointer-events:none; }
+.ctl .ack.show { opacity:1; }
+.ctl .ack.bad { color:var(--bad); }
+.edit-on .ctl .ack { display:none; }
+.edit-on #targets .ctl :is(.word,.tog,.menu-w,.track) { pointer-events:none; }
+.edit-on #targets .ctl .wordwrap .pin { pointer-events:auto; }
+
+/* pulses: a row of words, blue, bold while pressed */
+.words { display:flex; flex-wrap:wrap; gap:0 18px; flex:1 1 auto; }
+.wordwrap { display:inline-flex; align-items:baseline; gap:4px; }
+.word { color:var(--ctl); padding:8px 0; min-height:40px; text-align:left; }
+.density-compact .word { min-height:30px; padding:4px 0; }
+.word:hover { font-weight:700; }
+.word.hit { font-weight:700; color:var(--ink); }
+.word.fail { color:var(--bad); }
+.pin { display:none; color:var(--mute); font-size:13px; padding:0 2px; }
+.edit-on .pin { display:inline; }
+.pin.on { color:var(--g-hw); }
+/* toggle: a dot that fills */
+.tog { display:flex; align-items:center; gap:10px; min-height:40px; flex:1 1 auto; text-align:left; }
+.tog .dot { width:11px; height:11px; border-radius:50%; border:1px solid var(--ctl); flex:0 0 auto; transition:background .18s; }
+.tog.on .dot { background:var(--ctl); }
+.tog.on .lab { font-weight:700; }
+/* menu: plain words, the chosen one bold and blue */
+.menu-w { display:flex; flex-wrap:wrap; gap:0 14px; }
+.menu-w button { color:var(--mute); padding:8px 0; }
+.menu-w button.on { color:var(--ctl); font-weight:700; }
+.ctl.menu-row { flex-wrap:wrap; gap:0 14px; }
+.ctl.menu-row .menu-w { margin-left:auto; justify-content:flex-end; }
+/* slider: a fine line, blue up to the value; generous hit area; double-click = default */
+.slider { flex-direction:column; align-items:stretch; gap:0; padding:6px 0 4px; }
+.slider .row { display:flex; justify-content:space-between; gap:10px; }
+.track { position:relative; height:26px; cursor:ew-resize; touch-action:none; }
+.track::before { content:""; position:absolute; left:0; right:0; top:12px; height:1px; background:var(--rule); }
+.track .fill { position:absolute; left:0; top:12px; height:2px; margin-top:-0.5px; background:var(--ctl); }
+.track .knob { position:absolute; top:7px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:var(--ctl); }
+.track .def { position:absolute; top:9px; width:1px; height:8px; background:var(--mute); }
+
+/* pinned phrases strip */
+.pinned { display:flex; flex-wrap:wrap; gap:0 22px; margin:4px 0 0; }
+.pinned .word { font-size:18px; }
+
+/* ---------- build page ---------- */
+.flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:0 32px; }
+.step { border-top:1px solid var(--rule); padding:8px 0 20px; }
+.step h3 { font-size:14px; font-weight:500; margin:0 0 8px; color:var(--mute); }
+.step h3 b { color:var(--ink); font-weight:500; }
+.step.is-current h3 b { color:var(--ctl); }
+.step.locked { opacity:.35; pointer-events:none; }
+.pick { display:flex; flex-direction:column; }
+.pick button { text-align:left; padding:8px 0; border-bottom:1px solid var(--rule); display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
+.pick button .t { color:var(--mute); font-size:12px; }
+.pick button.on { color:var(--ctl); font-weight:700; }
+.pick button.on .t { font-weight:400; }
+.pick .gdot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--g); margin-right:8px; }
+.typein { display:flex; gap:12px; align-items:flex-end; margin-top:4px; }
+.typein input { flex:1; }
+.field { display:flex; flex-direction:column; margin:0 0 10px; }
+.field span { font-size:12px; color:var(--mute); }
+.field-row { display:flex; flex-wrap:wrap; gap:0 16px; }
+.field-row .field { flex:1 1 70px; min-width:0; }
+.field input { width:100%; }
+.preview-box { border:1px dashed var(--rule); border-radius:3px; padding:6px 12px; margin:6px 0 12px; }
+.gcap { display:flex; justify-content:space-between; font-size:12px; color:var(--mute); margin-bottom:6px; }
+.actions { display:flex; gap:24px; flex-wrap:wrap; }
+.act { color:var(--ctl); font-weight:700; padding:10px 0; min-height:44px; }
+.act.main { color:var(--g-hw); }
+.act[disabled] { color:var(--mute); font-weight:400; cursor:default; }
+
+/* ---------- lists (notes, hub) ---------- */
+.list > div { padding:10px 0; border-bottom:1px solid var(--rule); }
+.list > div:last-child { border-bottom:0; }
+.list time { display:block; font-size:12px; color:var(--mute); }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:0 40px; }
+.sec { margin:0 0 32px; padding-top:8px; border-top:1px solid var(--rule); }
+.sec > summary { font-size:14px; font-weight:500; color:var(--mute); padding:2px 0 8px; }
+table { border-collapse:collapse; width:100%; font-size:14px; }
+td,th { text-align:left; padding:8px 12px 8px 0; border-bottom:1px solid var(--rule); font-weight:400; }
+th { color:var(--mute); font-size:12px; }
+.ldot { display:inline-block; width:9px; height:9px; border-radius:50%; border:1px solid var(--bad); margin-right:8px; }
+.ldot.on { background:var(--ok); border-color:var(--ok); }
+.log { max-height:420px; overflow:auto; }
+.log div { padding:3px 0; border-bottom:1px solid var(--rule); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.log .out { color:var(--ctl); } .log .in { color:var(--mute); } .log .err { color:var(--bad); }
+.setup { max-width:640px; }
+.setup .row { display:flex; gap:8px 24px; flex-wrap:wrap; align-items:flex-end; }
+.setup input { flex:1 1 200px; min-height:44px; }
+
+#toast { position:fixed; left:50%; bottom:max(20px,env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:200;
+  border:1px solid var(--ink); background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+  padding:10px 14px; font-size:14px; opacity:0; transition:opacity .18s ease-out; pointer-events:none; max-width:92vw; }
+#toast.show { opacity:1; }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 </style>
 </head>
-<body>
-<main>
-  <header>
-    <h1>Talk to me</h1>
-    <span class="pill"><span id="hubDot" class="dot"></span><span id="hubText">not set up</span></span>
-  </header>
+<body class="no-token">
+<nav class="toolbar" aria-label="Talk to me">
+  <span class="brand">Talk to me</span>
+  <span class="sep"></span>
+  <button class="tb is-active" data-page="live">Live</button>
+  <button class="tb" data-page="build">New control</button>
+  <button class="tb" data-page="notes">Say &amp; notes</button>
+  <button class="tb" data-page="hub">Hub</button>
+  <span class="sep"></span>
+  <details class="menu"><summary class="tb">Folding</summary><div class="menu-panel">
+    <button data-fold="open">Expand all</button>
+    <button data-fold="close">Collapse all</button>
+    <button data-fold="targets">Targets only</button>
+    <hr>
+    <button id="densityBtn">Compact controls</button>
+  </div></details>
+  <details class="menu"><summary class="tb">Groups</summary><div class="menu-panel" id="groupFilter"></div></details>
+  <input class="search" id="search" placeholder="Search controls" autocomplete="off" spellcheck="false">
+  <span class="spacer"></span>
+  <button class="tb" id="editBtn" title="Arrange sections, set group colours, remove controls; nothing is sent while editing">Edit</button>
+  <button class="tb" id="themeBtn">Day</button>
+  <span class="tb" id="hubState"><span class="ldot"></span>not set up</span>
+</nav>
 
-  <!-- Setup: shown until a token is saved on this device -->
-  <section id="setup">
+<main>
+  <!-- ================= SETUP ================= -->
+  <section data-view="setup" class="setup" hidden>
+    <p class="page-note">Connect this device to the hub once. The token stays in this browser only; it is never part of the page.</p>
     <div class="row">
-      <input id="hubUrl" class="grow" placeholder="Hub address" autocomplete="off" spellcheck="false">
-      <input id="token" class="grow" type="password" placeholder="Hub token" autocomplete="off">
-      <button class="primary" id="saveSetup">Connect</button>
+      <input id="hubUrl" placeholder="Hub address" autocomplete="off" spellcheck="false">
+      <input id="token" type="password" placeholder="Hub token" autocomplete="off">
+      <button class="act main" id="saveSetup">Connect</button>
     </div>
-    <p class="hint">The token stays in this browser only. It is never part of the page.</p>
   </section>
 
-  <div id="app" hidden>
-    <h2>Targets</h2>
-    <section><div id="targets" class="targets"><span class="empty">Loading…</span></div></section>
+  <!-- ================= LIVE ================= -->
+  <section data-view="live" hidden>
+    <p class="edit-banner">Editing: drag a section by ⋮⋮ to move it, pick its group colour, ☆ pins a phrase, × removes a control, “+ control” starts a new one there. Nothing is sent while editing. Click Done to finish.</p>
+    <details class="fold target" open data-fold-id="pinned" id="pinnedSec">
+      <summary class="h1">Pinned <span class="meta">saved phrases, also spoken or typed under Say</span></summary>
+      <div class="pinned" id="pinned"></div>
+    </details>
+    <div id="targets"><span class="empty">Loading…</span></div>
+  </section>
 
-    <h2>Commands</h2>
-    <div id="commands" class="grid"><span class="empty">Loading…</span></div>
+  <!-- ================= BUILD ================= -->
+  <section data-view="build" hidden>
+    <p class="page-note">A new control in five steps. Pick what the hub already knows, or type a new name. The address is the COMP's Talk to me Address in TD plus the parameter name. Try the control before it goes to Live.</p>
+    <div class="flow" id="flow"></div>
+  </section>
 
-    <h2>Say something</h2>
-    <section>
-      <form id="sayForm" class="row">
-        <input id="sayText" class="grow" placeholder="e.g. start" autocomplete="off">
-        <button class="primary">Send</button>
-      </form>
-      <p class="hint">Works like speaking to Talk to me: a saved phrase runs its command, "status" reports, anything else becomes a note.</p>
-    </section>
+  <!-- ================= NOTES ================= -->
+  <section data-view="notes" hidden>
+    <div class="two">
+      <div>
+        <details class="fold sec" open><summary>Say something</summary>
+          <form id="sayForm" style="display:flex;gap:20px;align-items:flex-end">
+            <input id="sayText" style="flex:1" placeholder="e.g. start, or status" autocomplete="off">
+            <button class="act">Send</button>
+          </form>
+          <p class="page-note" style="margin-top:10px">A saved phrase runs its command, “status” reports every target, anything else becomes a note. The same works by voice.</p>
+        </details>
+        <details class="fold sec" open><summary>Phrases</summary><div class="list" id="phrases"></div></details>
+      </div>
+      <details class="fold sec" open><summary>Notes</summary><div class="list" id="notes"></div></details>
+    </div>
+  </section>
 
-    <h2>New command</h2>
-    <section>
-      <form id="addForm">
-        <div class="row">
-          <input id="fPhrase" class="grow" placeholder="Phrase" required autocomplete="off">
-          <input id="fTarget" class="grow" placeholder="Target" list="targetList" required autocomplete="off" spellcheck="false">
-          <datalist id="targetList"></datalist>
+  <!-- ================= HUB ================= -->
+  <section data-view="hub" hidden>
+    <details class="fold sec" open><summary>Targets</summary>
+      <table><thead><tr><th>Target</th><th>Connection</th><th>Components</th><th>Last ran</th><th>When</th></tr></thead><tbody id="hubTable"></tbody></table>
+    </details>
+    <div class="two">
+      <details class="fold sec" open><summary>Messages</summary><div class="log mono" id="log"></div></details>
+      <details class="fold sec" open><summary>This device</summary>
+        <div class="list">
+          <div><time>Hub</time><span id="hubShown"></span></div>
+          <div><time>Token</time>kept in this browser only · <button class="act" id="forget" style="min-height:0;padding:0">Forget</button></div>
+          <div><time>Layout</time>sliders, switches, order, group colours and folding are kept in this browser. Phrases live on the hub, so every device has them.</div>
         </div>
-        <div class="row" style="margin-top:8px">
-          <input id="fAddress" class="grow" placeholder="Address /timer1/…" required autocomplete="off" spellcheck="false">
-          <input id="fValue" class="grow" placeholder="Value (optional)" autocomplete="off">
-          <button class="primary">Save</button>
-        </div>
-      </form>
-      <p class="hint">Empty value = pulse, or flip a toggle. Address = a COMP's Talk to me Address in TD plus the parameter name. Saving a phrase that already exists replaces it.</p>
-    </section>
-
-    <h2>Notes</h2>
-    <section><div id="notes" class="notes"><span class="empty">Loading…</span></div></section>
-
-    <h2>Device</h2>
-    <section>
-      <details>
-        <summary>Hub settings</summary>
-        <p class="hint" id="hubShown"></p>
-        <button id="forget">Forget token on this device</button>
       </details>
-    </section>
-  </div>
+    </div>
+  </section>
 </main>
 <div id="toast"></div>
 
 <script>
+"use strict";
 const DEFAULT_HUB = "https://talk-to-me.alllleverwanted.workers.dev";
-const $ = (id) => document.getElementById(id);
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const GROUPS = { plain:"Other", sensing:"Sensing", spatial:"Spatial logic", calc:"Calculations", "360":"360 video", video:"Video output", sound:"Sound", audio:"Audio analysis", sim:"Simulator", hw:"Hardware & software" };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
-// Browser storage can be missing or throw (private mode); keep a fallback in memory.
+// ---------------- storage: token and layout stay in this browser ----------------
 const mem = {};
-const store = {
+const raw = {
   get(k) { try { return localStorage.getItem(k) ?? mem[k] ?? null; } catch { return mem[k] ?? null; } },
   set(k, v) { mem[k] = v; try { localStorage.setItem(k, v); } catch {} },
   del(k) { delete mem[k]; try { localStorage.removeItem(k); } catch {} },
 };
+const store = {
+  get(k, d) { try { return JSON.parse(raw.get("ttm.ui." + k)) ?? d; } catch { return d; } },
+  set(k, v) { raw.set("ttm.ui." + k, JSON.stringify(v)); },
+};
+let hub = raw.get("ttm.hub") || DEFAULT_HUB;
+let token = raw.get("ttm.token") || "";
 
-let hub = store.get("ttm.hub") || DEFAULT_HUB;
-let token = store.get("ttm.token") || "";
+// layout: local controls (slider, switch, menu, button), groups per component, order, pins, folding
+const layout = Object.assign({ controls:[], groups:{}, order:{}, pinned:[], folded:[] }, store.get("layout", {}));
+const saveLayout = () => store.set("layout", layout);
+const folded = new Set(layout.folded);
+
+// ---------------- hub data ----------------
+let live = [], states = {}, commands = [], notes = [], hubOk = null;
 
 async function call(path, method = "GET", body) {
   const res = await fetch(hub.replace(/\/+$/, "") + path, {
@@ -159,183 +342,469 @@ async function call(path, method = "GET", body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   let data;
-  try { data = await res.json(); } catch { data = { ok: false, msg: `Hub answered ${res.status}` }; }
-  if (res.status === 401) throw Object.assign(new Error(data.msg || "The hub token is wrong."), { auth: true });
+  try { data = await res.json(); } catch { data = { ok:false, msg:`Hub answered ${res.status}` }; }
+  if (res.status === 401) throw Object.assign(new Error(data.msg || "The hub token is wrong."), { auth:true });
   return data;
 }
 
-let toastTimer;
-function toast(text) {
-  const t = $("toast");
-  t.textContent = text;
-  t.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
-}
-
-function hubStatus(ok, text) {
-  $("hubDot").className = "dot " + (ok ? "ok" : "bad");
-  $("hubText").textContent = text;
-}
-
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
+// ---------------- messages log ----------------
+const log = [];
+const now = () => new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit", second:"2-digit" });
+function addLog(dir, text) { log.unshift({ dir, text, at:now() }); log.length = Math.min(log.length, 200); if (!$("[data-view=hub]").hidden) renderLog(); }
 
 function clock(iso) {
   if (!iso) return "";
   const d = new Date(iso);
-  const sameDay = d.toDateString() === new Date().toDateString();
-  return sameDay ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-                 : d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" })
+    : d.toLocaleString([], { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" });
 }
 
-// ---------- targets (polled) ----------
+// ---------------- sending ----------------
+const editing = () => document.body.classList.contains("edit-on");
+async function send(target, addr, args, rowEl, wordEl) {
+  if (editing()) return;
+  addLog("out", `→ ${target} ${JSON.stringify({ address:addr, args })}`);
+  const t0 = performance.now();
+  try {
+    const r = await call("/command", "POST", { target, address:addr, args });
+    const ms = Math.round(performance.now() - t0);
+    addLog(r.ok ? "in" : "err", `${r.ok ? "←" : "×"} ${target} ${r.msg || (r.ok ? "sent" : "not sent")} · ${ms} ms`);
+    if (rowEl) ack(rowEl, r.ok ? "sent" : "offline", !r.ok);
+    if (wordEl && !r.ok) { wordEl.classList.add("fail"); setTimeout(() => wordEl.classList.remove("fail"), 700); }
+    setTimeout(loadTargets, 400);
+    return r;
+  } catch (e) {
+    if (e.auth) return authFailed(e.message);
+    addLog("err", `× ${target} hub unreachable`);
+    if (rowEl) ack(rowEl, "hub unreachable", true);
+  }
+}
+function ack(el, text, bad) {
+  let a = el.querySelector(":scope > .ack");
+  if (!a) { a = document.createElement("span"); a.className = "ack"; el.appendChild(a); }
+  a.textContent = text; a.classList.toggle("bad", !!bad); a.classList.add("show");
+  clearTimeout(a._t); a._t = setTimeout(() => a.classList.remove("show"), 1200);
+}
+let toastT;
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2600); }
+
+// ---------------- model: targets > components > controls ----------------
+// A component is the first part of an address: /timer1/start belongs to timer1.
+const compOf = (addr) => String(addr || "").split("/").filter(Boolean)[0] || "";
+const parOf = (addr) => String(addr || "").split("/").filter(Boolean).slice(1).join("/");
+const argText = (args) => (args && args.length ? " = " + args.join(", ") : "");
+function model() {
+  const names = new Set([...live, ...Object.keys(states), ...commands.map((c) => c.target), ...layout.controls.map((c) => c.target)]);
+  return [...names].filter(Boolean).sort().map((name) => {
+    const comps = new Map();
+    const comp = (id) => { if (!comps.has(id)) comps.set(id, { id, phrases:[], ctls:[] }); return comps.get(id); };
+    commands.filter((c) => c.target === name).forEach((c) => comp(compOf(c.address)).phrases.push(c));
+    layout.controls.filter((c) => c.target === name).forEach((c) => comp(compOf(c.addr)).ctls.push(c));
+    const order = layout.order[name] || [];
+    const list = [...comps.values()].sort((a, b) => {
+      const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+      return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib) || a.id.localeCompare(b.id);
+    });
+    return { name, live:live.includes(name), state:states[name], comps:list };
+  });
+}
+const groupOf = (target, comp) => layout.groups[target + "/" + comp] || "plain";
+
+// ---------------- controls ----------------
+function ctlRow(cls) { const d = document.createElement("div"); d.className = "ctl " + (cls || ""); return d; }
+function delBtn(onDel) { const b = document.createElement("button"); b.className = "del"; b.textContent = "×"; b.title = "Remove"; b.onclick = onDel; return b; }
+
+function phraseWord(c, row) {
+  const w = document.createElement("span"); w.className = "wordwrap";
+  const b = document.createElement("button"); b.className = "word"; b.textContent = c.phrase; b.title = `${c.target} ${c.address}${argText(c.args)}`;
+  b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(c.target, c.address, c.args || [], row, b); };
+  const pin = document.createElement("button"); pin.className = "pin" + (layout.pinned.includes(c.phrase) ? " on" : ""); pin.textContent = layout.pinned.includes(c.phrase) ? "★" : "☆";
+  pin.title = "Pin to the top of Live";
+  pin.onclick = () => { const i = layout.pinned.indexOf(c.phrase); i < 0 ? layout.pinned.push(c.phrase) : layout.pinned.splice(i, 1); saveLayout(); renderLive(); };
+  const x = document.createElement("button"); x.className = "pin"; x.textContent = "×"; x.title = "Delete this phrase from the hub";
+  x.onclick = () => deletePhrase(c);
+  w.append(b, pin, x); return w;
+}
+async function deletePhrase(c) {
+  if (!confirm(`Delete the phrase “${c.phrase}” from the hub? Every device loses it.`)) return;
+  try { await call("/commands", "DELETE", { phrase:c.phrase }); toast(`Deleted “${c.phrase}”.`); loadCommands(); }
+  catch (e) { if (e.auth) authFailed(e.message); else toast("Hub unreachable, nothing deleted."); }
+}
+
+// A local control (kept in this browser): button, switch, slider, menu
+function renderCtl(ctl, onDel) {
+  const lab = (t) => `<span class="lab">${esc(t)}</span>`;
+  const target = ctl.target, addr = ctl.addr;
+  let row;
+  switch (ctl.k) {
+    case "button": {
+      row = ctlRow(); const ws = document.createElement("div"); ws.className = "words";
+      const b = document.createElement("button"); b.className = "word"; b.textContent = ctl.label; b.title = addr + argText(ctl.args);
+      b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target, addr, ctl.args || [], row, b); };
+      ws.appendChild(b); row.appendChild(ws); break;
+    }
+    case "toggle": {
+      row = ctlRow(); const b = document.createElement("button"); b.className = "tog" + (ctl.v ? " on" : "");
+      b.innerHTML = `<span class="dot"></span>${lab(ctl.label)}`; b.title = addr;
+      b.onclick = () => { if (editing()) return; ctl.v = ctl.v ? 0 : 1; b.classList.toggle("on", !!ctl.v); saveLayout(); send(target, addr, [ctl.v], row); };
+      row.appendChild(b); break;
+    }
+    case "menu": {
+      row = ctlRow("menu-row"); row.innerHTML = `<span class="lab" style="flex:0 0 auto">${esc(ctl.label)}</span>`;
+      const m = document.createElement("div"); m.className = "menu-w";
+      ctl.opts.forEach((o, i) => { const b = document.createElement("button"); b.textContent = o; b.classList.toggle("on", i === ctl.v);
+        b.onclick = () => { if (editing()) return; ctl.v = i; saveLayout(); $$("button", m).forEach((x, j) => x.classList.toggle("on", j === i)); send(target, addr, [o], row); }; m.appendChild(b); });
+      row.appendChild(m); break;
+    }
+    case "slider": {
+      row = ctlRow("slider");
+      const fmt = (v) => (Math.abs(ctl.max - ctl.min) > 10 ? Math.round(v) : (+v).toFixed(2)) + (ctl.unit || "");
+      row.innerHTML = `<div class="row">${lab(ctl.label)}<span class="val num"></span></div><div class="track" title="${esc(addr)} · double-click: default"><span class="fill"></span><span class="def"></span><span class="knob"></span></div>`;
+      const tr = $(".track", row), val = $(".val", row), span = (ctl.max - ctl.min) || 1;
+      const show = () => { const p = (ctl.v - ctl.min) / span * 100; $(".fill", tr).style.width = p + "%"; $(".knob", tr).style.left = p + "%"; val.textContent = fmt(ctl.v); };
+      $(".def", tr).style.left = ((ctl.def - ctl.min) / span * 100) + "%";
+      const out = () => +(+ctl.v).toFixed(Math.abs(ctl.max - ctl.min) > 10 ? 0 : 3);
+      let last = 0;
+      const set = (e) => { ctl.v = ctl.min + Math.max(0, Math.min(1, (e.clientX - tr.getBoundingClientRect().left) / tr.getBoundingClientRect().width)) * (ctl.max - ctl.min); show();
+        const n = performance.now(); if (n - last > 120) { last = n; send(target, addr, [out()], row); } };
+      tr.addEventListener("pointerdown", (e) => { if (editing()) return; tr.setPointerCapture(e.pointerId); set(e); });
+      tr.addEventListener("pointermove", (e) => { if (tr.hasPointerCapture(e.pointerId)) set(e); });
+      tr.addEventListener("pointerup", (e) => { if (!tr.hasPointerCapture(e.pointerId)) return; tr.releasePointerCapture(e.pointerId); saveLayout(); send(target, addr, [out()], row); });
+      tr.addEventListener("dblclick", () => { if (editing()) return; ctl.v = ctl.def; show(); saveLayout(); send(target, addr, [out()], row); });
+      show(); break;
+    }
+  }
+  row.dataset.search = [ctl.label, addr, ...(ctl.opts || [])].join(" ");
+  if (onDel) row.appendChild(delBtn(onDel));
+  return row;
+}
+
+// ---------------- live page ----------------
+function foldEl(id, cls, summaryHTML) {
+  const d = document.createElement("details"); d.className = "fold " + (cls || ""); d.dataset.foldId = id;
+  d.open = !folded.has(id); d.innerHTML = `<summary>${summaryHTML}</summary>`;
+  d.addEventListener("toggle", () => { d.open ? folded.delete(id) : folded.add(id); layout.folded = [...folded]; saveLayout(); });
+  return d;
+}
+function targetMeta(t) {
+  const s = t.state;
+  const last = s && s.address ? `${s.ok === false ? "did not recognise" : "last ran"} ${s.address} · ${clock(s.at)}` : "";
+  return t.live ? ["live", last].filter(Boolean).join(" · ") : `offline${last ? " · " + last : ""} · controls wait until it is back`;
+}
+function renderLive() {
+  if (!token) return;
+  const root = $("#targets"); root.innerHTML = "";
+  // pinned phrases
+  const pin = $("#pinned"); pin.innerHTML = "";
+  const pinnedCmds = layout.pinned.map((p) => commands.find((c) => c.phrase === p)).filter(Boolean);
+  $("#pinnedSec").hidden = !pinnedCmds.length;
+  pinnedCmds.forEach((c) => { const w = ctlRow(); w.style.border = "0"; const b = document.createElement("button"); b.className = "word"; b.textContent = c.phrase; b.title = `${c.target} ${c.address}${argText(c.args)}`;
+    b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(c.target, c.address, c.args || [], w, b); };
+    w.append(b); pin.append(w); });
+  const M = model();
+  if (!M.length) { root.innerHTML = `<span class="empty">Nothing has connected yet, and the hub has no phrases. Open TD with the talk_to_me component, or start under New control.</span>`; return; }
+  M.forEach((t) => {
+    const tf = foldEl("t:" + t.name, "target" + (t.live ? "" : " offline"),
+      `<span class="h1"><span><span class="ldot ${t.live ? "on" : ""}"></span>${esc(t.name)}</span><span class="meta">${esc(targetMeta(t))}</span></span>`);
+    const cols = document.createElement("div"); cols.className = "cols";
+    if (!t.comps.length) { cols.style.columns = "auto"; cols.innerHTML = `<span class="empty">No controls for ${esc(t.name)} yet. Add one under New control.</span>`; }
+    t.comps.forEach((c) => {
+      const g = groupOf(t.name, c.id);
+      const box = document.createElement("div"); box.className = "comp"; box.style.setProperty("--g", `var(--g-${g})`); box.dataset.id = c.id; box.dataset.group = g;
+      const f = foldEl(`c:${t.name}:${c.id}`, "", `<span><span class="handle" title="Drag to move">⋮⋮</span>${esc(c.id || "(no component)")}</span><span class="addr">/${esc(c.id)} · ${GROUPS[g]}</span>`);
+      const body = document.createElement("div"); body.className = "body";
+      // group colour (edit mode)
+      const gs = document.createElement("label"); gs.className = "groupset edit-only";
+      gs.innerHTML = `<span>Group</span><select>${Object.entries(GROUPS).map(([k, v]) => `<option value="${k}"${k === g ? " selected" : ""}>${v}</option>`).join("")}</select>`;
+      $("select", gs).onchange = (e) => { layout.groups[t.name + "/" + c.id] = e.target.value; saveLayout(); renderLive(); };
+      body.appendChild(gs);
+      // hub phrases as a row of words
+      if (c.phrases.length) {
+        const row = ctlRow(); const ws = document.createElement("div"); ws.className = "words";
+        c.phrases.sort((a, b) => a.phrase.localeCompare(b.phrase)).forEach((p) => ws.appendChild(phraseWord(p, row)));
+        row.appendChild(ws); row.dataset.search = c.phrases.map((p) => p.phrase + " " + p.address).join(" ");
+        body.appendChild(row);
+      }
+      // local controls
+      c.ctls.forEach((ctl) => body.appendChild(renderCtl(ctl, () => {
+        layout.controls.splice(layout.controls.indexOf(ctl), 1); saveLayout(); renderLive(); toast(`Removed “${ctl.label}” from this device.`);
+      })));
+      const add = document.createElement("button"); add.className = "word edit-only"; add.textContent = "+ control";
+      add.onclick = () => { draft = { target:t.name, comp:c.id }; go("build"); };
+      body.appendChild(add); f.appendChild(body); box.appendChild(f); cols.appendChild(box);
+      // drag to reorder (edit mode)
+      $(".handle", box).addEventListener("pointerdown", () => { box.draggable = true; });
+      box.addEventListener("dragstart", (e) => { box.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
+      box.addEventListener("dragend", () => { box.classList.remove("dragging"); box.draggable = false; $$(".drop-before").forEach((x) => x.classList.remove("drop-before"));
+        layout.order[t.name] = $$(".comp", cols).map((x) => x.dataset.id); saveLayout(); });
+      box.addEventListener("dragover", (e) => { e.preventDefault(); const d = $(".dragging", cols); if (!d || d === box) return; $$(".drop-before", cols).forEach((x) => x.classList.remove("drop-before")); box.classList.add("drop-before"); cols.insertBefore(d, box); });
+    });
+    tf.appendChild(cols); root.appendChild(tf);
+  });
+  applyFilters();
+}
+
+// ---------------- build page: the flow for a new control ----------------
+let draft = {};
+const KINDS = {
+  button:["Button", "pulses it, or sets a fixed value"],
+  toggle:["Switch", "on / off"],
+  slider:["Slider", "a number in a range"],
+  menu:["Words", "one of a few choices"],
+};
+function knownComps(target) {
+  const ids = new Set();
+  commands.filter((c) => c.target === target).forEach((c) => ids.add(compOf(c.address)));
+  layout.controls.filter((c) => c.target === target).forEach((c) => ids.add(compOf(c.addr)));
+  return [...ids].filter(Boolean).sort();
+}
+function knownPars(target, comp) {
+  const ps = new Set();
+  commands.filter((c) => c.target === target && compOf(c.address) === comp).forEach((c) => ps.add(parOf(c.address)));
+  layout.controls.filter((c) => c.target === target && compOf(c.addr) === comp).forEach((c) => ps.add(parOf(c.addr)));
+  return [...ps].filter(Boolean).sort();
+}
+const clean = (s) => String(s || "").trim().replace(/^\/+|\/+$/g, "").replace(/\s+/g, "");
+function parseValue(v) {
+  v = String(v ?? "").trim();
+  if (!v) return [];
+  if (/^(true|false)$/i.test(v)) return [v.toLowerCase() === "true"];
+  return [/^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v];
+}
+function draftCtl() {
+  const addr = `/${draft.comp}/${draft.par}`, label = draft.label || draft.par;
+  const n = (v, d) => (v === "" || v == null || isNaN(+v) ? d : +v);
+  if (draft.kind === "toggle") return { k:"toggle", target:draft.target, addr, label, v:0 };
+  if (draft.kind === "slider") { const min = n(draft.min, 0), max = n(draft.max, 1), def = n(draft.def, min); return { k:"slider", target:draft.target, addr, label, min, max, def, v:def, unit:draft.unit || "" }; }
+  if (draft.kind === "menu") { const opts = String(draft.opts || "").split(",").map((s) => s.trim()).filter(Boolean); return { k:"menu", target:draft.target, addr, label, opts:opts.length ? opts : ["A", "B"], v:0 }; }
+  return { k:"button", target:draft.target, addr, label, args:parseValue(draft.value) };
+}
+function renderFlow() {
+  const f = $("#flow"); f.innerHTML = "";
+  const step = (n, title, done, cur, inner) => { const s = document.createElement("div"); s.className = "step" + (cur ? " is-current" : "") + (!done && !cur ? " locked" : "");
+    s.innerHTML = `<h3><b>${n}</b> · ${title}</h3>`; s.appendChild(inner); f.appendChild(s); };
+  const pick = (items, sel, on) => { const p = document.createElement("div"); p.className = "pick";
+    items.forEach((it) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = it.html; b.classList.toggle("on", it.key === sel); b.onclick = () => on(it.key); p.appendChild(b); }); return p; };
+  const typeIn = (ph, on) => { const w = document.createElement("form"); w.className = "typein";
+    w.innerHTML = `<input placeholder="${ph}" autocomplete="off" spellcheck="false"><button class="act" style="min-height:0;padding:8px 0">Use</button>`;
+    w.onsubmit = (e) => { e.preventDefault(); const v = clean($("input", w).value); if (v) on(v); }; return w; };
+  const wrap = (...els) => { const d = document.createElement("div"); els.forEach((e) => e && d.appendChild(e)); return d; };
+
+  // 1 target
+  const M = model();
+  const tItems = M.map((x) => ({ key:x.name, html:`<span><span class="ldot ${x.live ? "on" : ""}"></span>${esc(x.name)}</span><span class="t">${x.live ? "live" : "offline"}</span>` }));
+  step(1, "Target", !!draft.target, !draft.target, wrap(tItems.length ? pick(tItems, draft.target, (k) => { draft = { target:k }; renderFlow(); }) : null,
+    typeIn("or type a target name, e.g. lab2-td", (v) => { draft = { target:v }; renderFlow(); })));
+  // 2 component
+  let s2 = document.createElement("div");
+  if (draft.target) {
+    const comps = knownComps(draft.target);
+    s2 = wrap(comps.length ? pick(comps.map((id) => ({ key:id, html:`<span style="--g:var(--g-${groupOf(draft.target, id)})"><span class="gdot"></span>${esc(id)}</span><span class="t">/${esc(id)}</span>` })),
+      draft.comp, (k) => { draft = { target:draft.target, comp:k }; renderFlow(); }) : null,
+      typeIn("or type its Talk to me Address, e.g. timer1", (v) => { draft = { target:draft.target, comp:v.split("/")[0] }; renderFlow(); }));
+  }
+  step(2, "Component", !!draft.comp, draft.target && !draft.comp, s2);
+  // 3 parameter
+  let s3 = document.createElement("div");
+  if (draft.comp) {
+    const pars = knownPars(draft.target, draft.comp);
+    s3 = wrap(pars.length ? pick(pars.map((p) => ({ key:p, html:`<span>${esc(p)}</span><span class="t">in use</span>` })), draft.par, (k) => { draft.par = k; draft.label = null; renderFlow(); }) : null,
+      typeIn("or type the parameter name, e.g. start", (v) => { draft.par = v; draft.label = null; renderFlow(); }));
+  }
+  step(3, "Parameter", !!draft.par, draft.comp && !draft.par, s3);
+  // 4 control
+  const s4 = document.createElement("div");
+  if (draft.par) {
+    draft.kind ||= "button"; draft.label ??= draft.par[0].toUpperCase() + draft.par.slice(1);
+    s4.appendChild(pick(Object.entries(KINDS).map(([k, [n, t]]) => ({ key:k, html:`<span>${n}</span><span class="t">${t}</span>` })), draft.kind, (k) => { draft.kind = k; renderFlow(); }));
+    const fields = [`<label class="field" style="margin-top:12px"><span>Label</span><input data-f="label" value="${esc(draft.label)}"></label>`];
+    if (draft.kind === "button") fields.push(
+      `<label class="field"><span>Value, optional: empty pulses it or flips a toggle</span><input data-f="value" value="${esc(draft.value || "")}" placeholder="e.g. 10"></label>`,
+      `<label class="field"><span>Phrase, optional: say or type it to run this, on every device</span><input data-f="phrase" placeholder="e.g. lights out" value="${esc(draft.phrase || "")}"></label>`);
+    if (draft.kind === "slider") fields.push(`<div class="field-row">
+      <label class="field"><span>Min</span><input data-f="min" inputmode="decimal" value="${esc(draft.min ?? 0)}"></label>
+      <label class="field"><span>Max</span><input data-f="max" inputmode="decimal" value="${esc(draft.max ?? 1)}"></label>
+      <label class="field"><span>Default</span><input data-f="def" inputmode="decimal" value="${esc(draft.def ?? "")}" placeholder="min"></label>
+      <label class="field"><span>Unit</span><input data-f="unit" value="${esc(draft.unit || "")}" placeholder="e.g. s"></label></div>`);
+    if (draft.kind === "menu") fields.push(`<label class="field"><span>Choices, comma separated, as the menu names them in TD</span><input data-f="opts" value="${esc(draft.opts || "")}" placeholder="e.g. Atrium, Street, Forest"></label>`);
+    s4.insertAdjacentHTML("beforeend", fields.join(""));
+    $$("input[data-f]", s4).forEach((i) => (i.oninput = () => { draft[i.dataset.f] = i.value; renderPreview(); }));
+  }
+  step(4, "Control", false, !!draft.par, s4);
+  // 5 try and place
+  const s5 = document.createElement("div");
+  if (draft.par) {
+    s5.innerHTML = `<div class="gcap"><span>Preview: this sends for real, try it</span><span>${esc(draft.target)} /${esc(draft.comp)}/${esc(draft.par)}</span></div><div class="preview-box" id="pv"></div>
+      <label class="field" id="placeF"><span>Place in</span><select id="fPlace"><option value="comp">${esc(draft.comp)} (its component)</option><option value="pin">${esc(draft.comp)} and Pinned</option></select></label>
+      <div class="actions"><button class="act main" id="addLive">Add to Live</button><button class="act" id="cancel">Start over</button></div>`;
+    $("#addLive", s5).onclick = addToLive;
+    $("#cancel", s5).onclick = () => { draft = {}; renderFlow(); };
+  }
+  step(5, "Try and place", false, !!draft.par, s5);
+  if (draft.par) renderPreview();
+}
+function renderPreview() {
+  const pv = $("#pv"); if (!pv) return; pv.innerHTML = "";
+  pv.appendChild(renderCtl(draftCtl()));
+  const phraseOn = draft.kind === "button" && String(draft.phrase || "").trim();
+  $("#placeF").hidden = !phraseOn;
+}
+async function addToLive() {
+  const ctl = draftCtl(), phrase = draft.kind === "button" ? String(draft.phrase || "").trim() : "";
+  if (phrase) {
+    // a phrase lives on the hub: every device and the watch get it
+    try {
+      const r = await call("/commands", "POST", { phrase, target:ctl.target, address:ctl.addr, args:ctl.args });
+      if (!r.ok) return toast(r.error || r.msg || "Could not save.");
+      if ($("#fPlace").value === "pin" && !layout.pinned.includes(phrase)) layout.pinned.push(phrase);
+      await loadCommands();
+      toast(`Saved. Say “${phrase}” to run it.`);
+    } catch (e) { return e.auth ? authFailed(e.message) : toast("Hub unreachable, nothing saved."); }
+  } else {
+    layout.controls.push(ctl);
+    toast(`Added “${ctl.label}” to ${draft.comp} on ${ctl.target}, on this device.`);
+  }
+  saveLayout(); draft = {}; renderLive(); go("live");
+}
+
+// ---------------- notes and hub pages ----------------
+function renderNotes() {
+  $("#phrases").innerHTML = commands.length
+    ? [...commands].sort((a, b) => a.phrase.localeCompare(b.phrase)).map((p) => `<div><time>${esc(p.target)} · ${esc(p.address)}${esc(argText(p.args))}</time>${esc(p.phrase)}</div>`).join("")
+    : `<span class="empty">No phrases yet. Add one under New control.</span>`;
+  $("#notes").innerHTML = notes.length
+    ? notes.slice().reverse().map((n) => `<div><time>${clock(n.at)}</time>${esc(n.text)}</div>`).join("")
+    : `<span class="empty">No notes yet.</span>`;
+}
+function renderHub() {
+  const M = model();
+  $("#hubTable").innerHTML = M.length ? M.map((t) => `<tr><td><span class="ldot ${t.live ? "on" : ""}"></span>${esc(t.name)}</td><td class="mute">${t.live ? "live" : "offline"}</td><td class="num">${t.comps.length}</td>`
+    + `<td class="mute">${t.state && t.state.address ? esc(t.state.address) + (t.state.ok === false ? " (not recognised)" : "") : "–"}</td><td class="mute">${t.state ? clock(t.state.at) : "–"}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="mute">Nothing has connected yet.</td></tr>`;
+  $("#hubShown").textContent = hub;
+  renderLog();
+}
+function renderLog() { $("#log").innerHTML = log.length ? log.map((l) => `<div class="${l.dir}">${l.at}  ${esc(l.text)}</div>`).join("") : `<div class="in">Use a control on Live: what is sent and answered shows here.</div>`; }
+$("#sayForm").onsubmit = async (e) => {
+  e.preventDefault(); const text = $("#sayText").value.trim(); if (!text) return;
+  addLog("out", `→ say “${text}”`);
+  try {
+    const r = await call("/say", "POST", { text });
+    addLog(r.ok ? "in" : "err", `← ${r.msg || ""}`);
+    toast(r.msg || "Sent."); $("#sayText").value = "";
+    if (r.matched === false) loadNotes();
+    setTimeout(loadTargets, 400);
+  } catch (err) { err.auth ? authFailed(err.message) : toast("Hub unreachable."); }
+};
+
+// ---------------- loading from the hub ----------------
+function hubStatus(ok, text) { hubOk = ok; $("#hubState").innerHTML = `<span class="ldot ${ok ? "on" : ""}"></span>${esc(text)}`; }
+let lastSig = "";
 async function loadTargets() {
   try {
     const [ping, st] = await Promise.all([call("/ping"), call("/state")]);
-    const live = ping.targets || [];
-    const states = st.state || {};
-    const names = [...new Set([...live, ...Object.keys(states)])].sort();
-    $("targetList").innerHTML = names.map((n) => `<option value="${esc(n)}">`).join("");
-    $("targets").innerHTML = names.length ? names.map((n) => {
-      const s = states[n];
-      const on = live.includes(n);
-      const last = s && s.address
-        ? `${s.ok === false ? "did not recognise" : "last ran"} ${esc(s.address)} · ${clock(s.at)}`
-        : (s && s.at ? `since ${clock(s.at)}` : "");
-      return `<div class="target"><b><span class="dot ${on ? "ok" : "bad"}"></span>${esc(n)}</b><span>${on ? "" : "offline · "}${last}</span></div>`;
-    }).join("") : `<span class="empty">Nothing has connected yet.</span>`;
-    hubStatus(true, live.length ? `${live.length} connected` : "hub ok, no targets");
+    live = ping.targets || []; states = st.state || {};
+    hubStatus(true, live.length ? `${live.length} live` : "hub ok, none live");
+    const sig = JSON.stringify([live, states]);
+    if (sig !== lastSig) { lastSig = sig; refreshViews(true); }
   } catch (e) {
     if (e.auth) return authFailed(e.message);
     hubStatus(false, "hub unreachable");
   }
 }
-
-// ---------- commands ----------
 async function loadCommands() {
-  const box = $("commands");
-  try {
-    const { commands = {} } = await call("/commands");
-    const list = Object.values(commands).sort((a, b) => a.phrase.localeCompare(b.phrase));
-    if (!list.length) { box.innerHTML = `<span class="empty">No commands yet. Add one below.</span>`; return; }
-    box.innerHTML = list.map((c, i) => `
-      <button class="cmd" data-i="${i}">
-        <span class="name">${esc(c.phrase)}</span>
-        <span class="meta">${esc(c.target)} · ${esc(c.address)}${c.args && c.args.length ? " = " + esc(c.args.join(", ")) : ""}</span>
-        <span class="del ghost" data-del="${i}" title="Delete" role="button" aria-label="Delete ${esc(c.phrase)}">×</span>
-      </button>`).join("");
-    box.querySelectorAll(".cmd").forEach((el) => {
-      el.addEventListener("click", async (ev) => {
-        const c = list[+el.dataset.i];
-        if (ev.target.dataset.del !== undefined) {
-          if (!confirm(`Delete the command "${c.phrase}"?`)) return;
-          await call("/commands", "DELETE", { phrase: c.phrase });
-          toast(`Deleted ${c.phrase}.`);
-          return loadCommands();
-        }
-        const r = await call("/command", "POST", { target: c.target, address: c.address, args: c.args || [] });
-        el.classList.add(r.ok ? "flash" : "fail");
-        setTimeout(() => el.classList.remove("flash", "fail"), 700);
-        toast(r.msg || (r.ok ? "Sent." : "Not sent."));
-        setTimeout(loadTargets, 400);
-      });
-    });
-  } catch (e) {
-    if (e.auth) return authFailed(e.message);
-    box.innerHTML = `<span class="empty">Could not load commands.</span>`;
-  }
+  try { const { commands:c = {} } = await call("/commands"); commands = Object.values(c); refreshViews(); }
+  catch (e) { if (e.auth) return authFailed(e.message); toast("Could not load phrases."); }
 }
-
-// ---------- notes ----------
 async function loadNotes() {
-  try {
-    const { notes = [] } = await call("/notes");
-    $("notes").innerHTML = notes.length
-      ? notes.slice().reverse().map((n) => `<div class="note"><time>${clock(n.at)}</time>${esc(n.text)}</div>`).join("")
-      : `<span class="empty">No notes yet.</span>`;
-  } catch (e) {
-    if (e.auth) return authFailed(e.message);
+  try { const r = await call("/notes"); notes = r.notes || []; if (!$("[data-view=notes]").hidden) renderNotes(); }
+  catch (e) { if (e.auth) return authFailed(e.message); }
+}
+// Redraw what is on screen. Live state only touches headings, so a slider being dragged is not rebuilt.
+function refreshViews(stateOnly) {
+  const page = currentPage();
+  if (page === "live") {
+    if (stateOnly && $("#targets .target") && model().length === $$("#targets > .target").length) {
+      model().forEach((t) => { const d = $(`#targets > [data-fold-id="t:${CSS.escape(t.name)}"]`); if (!d) return;
+        d.classList.toggle("offline", !t.live); $(".ldot", d).classList.toggle("on", t.live); $(".meta", d).textContent = targetMeta(t); });
+    } else renderLive();
   }
+  if (page === "notes") renderNotes();
+  if (page === "hub") renderHub();
+  if (page === "build" && !stateOnly) renderFlow();
 }
 
-// value field: number if it looks like one, else text; empty = no args
-function parseValue(v) {
-  v = v.trim();
-  if (!v) return [];
-  if (/^(true|false)$/i.test(v)) return [v.toLowerCase() === "true"];
-  return [/^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v];
-}
-
-$("addForm").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  let address = $("fAddress").value.trim();
-  if (!address.startsWith("/")) address = "/" + address;
-  const r = await call("/commands", "POST", {
-    phrase: $("fPhrase").value.trim(),
-    target: $("fTarget").value.trim(),
-    address,
-    args: parseValue($("fValue").value),
-  });
-  toast(r.ok ? `Saved. Say "${$("fPhrase").value.trim()}" to run it.` : (r.error || "Could not save."));
-  if (r.ok) { $("addForm").reset(); loadCommands(); }
-});
-
-$("sayForm").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const text = $("sayText").value.trim();
-  if (!text) return;
-  const r = await call("/say", "POST", { text });
-  toast(r.msg || "Sent.");
-  $("sayText").value = "";
-  if (r.matched === false) loadNotes();
-  setTimeout(loadTargets, 400);
-});
-
-// ---------- setup ----------
-function authFailed(msg) {
-  hubStatus(false, "token wrong");
-  toast(msg);
-  showSetup();
-}
-
+// ---------------- setup ----------------
+function authFailed(msg) { hubStatus(false, "token wrong"); toast(msg); showSetup(); }
 function showSetup() {
-  $("setup").hidden = false;
-  $("app").hidden = true;
-  $("hubUrl").value = hub;
+  clearInterval(poll); document.body.classList.add("no-token");
+  $$("[data-view]").forEach((s) => (s.hidden = s.dataset.view !== "setup"));
+  $("#hubUrl").value = hub;
 }
-
 let poll;
 function start() {
-  $("setup").hidden = true;
-  $("app").hidden = false;
-  $("hubShown").textContent = hub;
+  document.body.classList.remove("no-token");
+  go(location.hash.slice(1).split("/")[0] || "live");
   loadTargets(); loadCommands(); loadNotes();
-  clearInterval(poll);
-  poll = setInterval(() => { if (!document.hidden) loadTargets(); }, 3000);
+  clearInterval(poll); poll = setInterval(() => { if (!document.hidden) loadTargets(); }, 3000);
+}
+$("#saveSetup").onclick = () => {
+  hub = $("#hubUrl").value.trim() || DEFAULT_HUB; token = $("#token").value.trim();
+  if (!token) return toast("Paste the hub token first.");
+  raw.set("ttm.hub", hub); raw.set("ttm.token", token); $("#token").value = ""; start();
+};
+$("#forget").onclick = () => { raw.del("ttm.token"); token = ""; hubStatus(false, "not set up"); showSetup(); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && token) { loadTargets(); loadCommands(); loadNotes(); } });
+
+// ---------------- toolbar ----------------
+const currentPage = () => ($$("[data-view]").find((s) => !s.hidden) || {}).dataset?.view;
+function go(page) {
+  if (!["live", "build", "notes", "hub"].includes(page)) page = "live";
+  $$("[data-view]").forEach((s) => (s.hidden = s.dataset.view !== page));
+  $$(".tb[data-page]").forEach((b) => b.classList.toggle("is-active", b.dataset.page === page));
+  if (page === "live") renderLive(); if (page === "build") renderFlow(); if (page === "notes") renderNotes(); if (page === "hub") renderHub();
+  scrollTo(0, 0);
+}
+$$(".tb[data-page]").forEach((b) => (b.onclick = () => go(b.dataset.page)));
+$$("details.menu").forEach((d) => d.addEventListener("toggle", () => {
+  if (!d.open) return; $$("details.menu").forEach((o) => o !== d && (o.open = false));
+  const r = d.querySelector("summary").getBoundingClientRect(), p = d.querySelector(".menu-panel"); p.style.left = Math.min(r.left, innerWidth - 220) + "px"; p.style.top = r.bottom + "px";
+}));
+document.addEventListener("click", (e) => { if (!e.target.closest("details.menu")) $$("details.menu").forEach((d) => (d.open = false)); });
+$$("[data-fold]").forEach((b) => (b.onclick = () => {
+  const m = b.dataset.fold;
+  $$("[data-view=live] details.fold").forEach((d) => { const isT = d.classList.contains("target"); d.open = m === "open" ? true : m === "close" ? false : isT; });
+}));
+$("#densityBtn").onclick = () => { const on = document.body.classList.toggle("density-compact"); $("#densityBtn").textContent = on ? "Comfortable controls" : "Compact controls"; store.set("compact", on); };
+if (store.get("compact", false)) { document.body.classList.add("density-compact"); $("#densityBtn").textContent = "Comfortable controls"; }
+$("#editBtn").onclick = () => { const on = document.body.classList.toggle("edit-on"); $("#editBtn").textContent = on ? "Done" : "Edit"; if (on && currentPage() !== "live") go("live"); };
+function setTheme(day) { const h = document.documentElement; h.classList.toggle("theme-day", day); h.classList.toggle("theme-night", !day); $("#themeBtn").textContent = day ? "Night" : "Day";
+  $('meta[name="theme-color"]').content = day ? "#ffffff" : "#000000"; store.set("day", day); }
+$("#themeBtn").onclick = () => setTheme(!document.documentElement.classList.contains("theme-day"));
+setTheme(store.get("day", false));
+// group filter, as the catalogue's colour groups
+const hiddenGroups = new Set();
+$("#groupFilter").innerHTML = Object.entries(GROUPS).map(([k, v]) => `<label><input type="checkbox" checked data-g="${k}" style="accent-color:var(--g-${k})"><span style="color:var(--g-${k})">●</span>${v}</label>`).join("");
+$$("#groupFilter input").forEach((i) => (i.onchange = () => { i.checked ? hiddenGroups.delete(i.dataset.g) : hiddenGroups.add(i.dataset.g); applyFilters(); }));
+$("#search").oninput = applyFilters;
+function applyFilters() {
+  const q = $("#search").value.trim().toLowerCase();
+  $$("#targets .comp").forEach((box) => {
+    // a component name match shows all its controls; otherwise only the controls that match
+    const nameHit = !q || box.dataset.id.toLowerCase().includes(q);
+    let any = false;
+    $$(".ctl", box).forEach((r) => { r.hidden = !nameHit && !(r.dataset.search || "").toLowerCase().includes(q); any ||= !r.hidden; });
+    box.hidden = hiddenGroups.has(box.dataset.group) || (!any && !!q);
+    if (q && !box.hidden) $("details", box).open = true;
+  });
 }
 
-$("saveSetup").addEventListener("click", () => {
-  hub = $("hubUrl").value.trim() || DEFAULT_HUB;
-  token = $("token").value.trim();
-  if (!token) return toast("Paste the hub token first.");
-  store.set("ttm.hub", hub);
-  store.set("ttm.token", token);
-  $("token").value = "";
-  start();
-});
-
-$("forget").addEventListener("click", () => {
-  store.del("ttm.token");
-  token = "";
-  clearInterval(poll);
-  hubStatus(false, "not set up");
-  showSetup();
-});
-
-document.addEventListener("visibilitychange", () => { if (!document.hidden && token) { loadTargets(); loadNotes(); } });
-
+// #build/<target>/<component>/<parameter>, #notes, #hub: open a page directly
+(function fromHash() {
+  const [page, tg, cp, pr] = location.hash.slice(1).split("/").map(decodeURIComponent);
+  if (page === "build" && tg) draft = { target:tg, comp:cp || undefined, par:pr || undefined };
+})();
 if (token) start(); else showSetup();
 </script>
 </body>
