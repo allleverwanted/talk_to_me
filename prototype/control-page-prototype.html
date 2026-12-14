@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Talk to me</title>
+<style>
+/* Talk to me, prototype of would-be features.
+   Look: the research catalogue toolbar and panels (thin black/white rules, 14 px text buttons,
+   frosted overlays, square corners, 3 px group frames) on the collection's dark TD-panel ground.
+   Colour: group colour marks a component; blue marks what you can operate (collection rule:
+   controls blue, measurements grey); red is record / error; green dot is live. */
+:root {
+  --bg:#000; --ink:#fff; --mute:#8c8c8c; --rule:rgba(255,255,255,.22); --hover:#222;
+  --frost:rgba(0,0,0,.5); --ctl:#4d8dff; --ok:#00ff00; --bad:#ff1744; --rec:#ff1744; --m:40px;
+  --g-sensing:#00ff00; --g-spatial:#7a6cff; --g-calc:#8f80d0; --g-360:#00e5ff; --g-video:#fbff00;
+  --g-sound:#ff1744; --g-audio:#ff8ba1; --g-sim:#fffb99; --g-hw:#ff9100; --g-plain:#aab5c4;
+}
+.theme-day {
+  --bg:#fff; --ink:#000; --mute:#5c5c5c; --rule:#c4c4c4; --hover:#eee; --frost:rgba(255,255,255,.55);
+  --ctl:#2979ff; --ok:#00c853; --g-sensing:#00c853; --g-spatial:#1e00a0; --g-360:#00a6bd; --g-video:#b8a800;
+  --g-sim:#b3a900; --g-plain:#808080; --g-calc:#6a58c0;
+}
+* { box-sizing:border-box; }
+html,body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 Arial,Helvetica,sans-serif; -webkit-text-size-adjust:100%; }
+button { font:inherit; color:inherit; background:transparent; border:0; border-radius:0; padding:0; cursor:pointer; }
+input,select,textarea { font:inherit; color:var(--ink); background:transparent; border:0; border-bottom:1px solid var(--rule); border-radius:0; padding:8px 0; min-width:0; }
+input:focus,textarea:focus { outline:none; border-bottom-color:var(--ctl); }
+:focus-visible { outline:1px solid var(--ctl); outline-offset:2px; }
+.mute { color:var(--mute); }
+.num { font-variant-numeric:tabular-nums; }
+.mono { font-family:Menlo,Consolas,monospace; font-size:12px; }
+[hidden] { display:none !important; }
+
+/* ---------- toolbar (catalogue) ---------- */
+.toolbar { position:fixed; top:0; left:0; right:0; z-index:100; display:flex; align-items:center; gap:0;
+  min-height:30px; padding:0 4px; border:1px solid var(--ink); font-size:14px; isolation:isolate; overflow-x:auto; scrollbar-width:none; }
+.toolbar::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--frost);
+  -webkit-backdrop-filter:blur(14px) saturate(140%); backdrop-filter:blur(14px) saturate(140%); }
+.toolbar > * { flex:0 0 auto; }
+.tb { padding:2px 6px; font-size:14px; white-space:nowrap; line-height:24px; }
+.tb:hover, .tb.is-active, details[open] > summary.tb { background:var(--hover); }
+.tb.is-active { font-weight:700; }
+.brand { font-weight:600; padding:2px 8px; white-space:nowrap; }
+.brand small { font-weight:400; font-size:11px; color:var(--mute); margin-left:5px; }
+.sep { width:1px; align-self:stretch; background:var(--rule); margin:4px 4px; }
+.spacer { flex:1 1 auto; }
+.toolbar input.search { width:150px; border:0; padding:2px 6px; font-size:14px; }
+.toolbar input.search::placeholder { color:var(--mute); }
+details.menu { position:relative; }
+details.menu > summary { list-style:none; cursor:pointer; user-select:none; }
+details.menu > summary::-webkit-details-marker { display:none; }
+details.menu > summary::after { content:" ▾"; }
+details.menu[open] > summary::after { content:" ▴"; }
+.menu-panel { position:fixed; margin-top:3px; z-index:120; min-width:200px; display:flex; flex-direction:column;
+  padding:6px; border:1px solid var(--ink); background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
+.menu-panel button, .menu-panel label { text-align:left; padding:6px 6px; font-size:14px; white-space:nowrap; display:flex; gap:8px; align-items:center; cursor:pointer; }
+.menu-panel button:hover, .menu-panel label:hover { background:var(--hover); }
+.menu-panel hr { border:0; border-top:1px solid var(--rule); width:100%; margin:4px 0; }
+.edit-on .tb#editBtn { color:var(--bg); background:var(--g-hw); font-weight:700; }
+@media (pointer:coarse) { .toolbar { min-height:44px; } .tb { line-height:36px; padding:2px 10px; } }
+
+/* ---------- page ---------- */
+main { padding:calc(30px + var(--m)) var(--m) 80px; max-width:1680px; margin:0 auto; }
+@media (max-width:760px) {
+  :root { --m:20px; }
+  .toolbar { flex-wrap:wrap; overflow:visible; }
+  .toolbar .brand small, .toolbar .spacer, .toolbar .sep { display:none; }
+  .toolbar input.search { flex:1 1 120px; }
+  main { padding-top:calc(96px + var(--m)); }
+}
+.page-note { color:var(--mute); font-size:14px; margin:0 0 20px; max-width:70ch; }
+.edit-banner { display:none; margin:0 0 20px; padding:8px 0; border-top:1px solid var(--g-hw); border-bottom:1px solid var(--g-hw); color:var(--g-hw); font-size:14px; }
+.edit-on .edit-banner { display:block; }
+
+/* collapsible headings, markdown style: a caret in the margin, click the title */
+details.fold > summary { list-style:none; cursor:pointer; position:relative; }
+details.fold > summary::-webkit-details-marker { display:none; }
+details.fold > summary::before { content:"›"; position:absolute; left:-18px; top:0; width:14px; color:var(--mute);
+  transition:transform .18s ease-out; transform-origin:40% 55%; font-weight:400; }
+details.fold[open] > summary::before { transform:rotate(90deg); }
+details.fold > summary:hover::before { color:var(--ink); }
+.h1 { font-size:22px; font-weight:500; margin:0; padding:6px 0; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+.h1 .meta { font-size:14px; font-weight:400; color:var(--mute); }
+.target { margin:0 0 36px; padding-top:8px; border-top:1px solid var(--rule); }
+.target.offline .cols { opacity:.38; pointer-events:none; filter:grayscale(1); }
+
+/* columns: components flow like a masonry; one column on a phone */
+.cols { columns:300px; column-gap:32px; margin-top:12px; }
+.density-compact .cols { columns:230px; column-gap:20px; }
+
+/* component frame: catalogue group (3 px radius, border in group colour, title in group colour) */
+.comp { break-inside:avoid; margin:0 0 28px; padding-top:20px; position:relative; }
+.comp > details > summary { position:absolute; top:0; left:0; right:0; font-size:14px; font-weight:500; color:var(--g); display:flex; justify-content:space-between; gap:8px; }
+.comp > details > summary .addr { color:var(--mute); font-weight:400; font-size:12px; opacity:0; transition:opacity .18s; }
+.comp:hover > details > summary .addr, .edit-on .comp > details > summary .addr { opacity:1; }
+.comp .body { border:1px solid var(--g); border-radius:3px; padding:6px 12px 10px; }
+.density-compact .comp .body { padding:2px 8px 6px; }
+.comp > details:not([open]) > summary { position:static; padding-bottom:2px; border-bottom:1px solid var(--g); }
+.comp > details:not([open]) { margin-top:-20px; }
+.handle { display:none; cursor:grab; color:var(--mute); margin-right:6px; }
+.edit-on .handle { display:inline; }
+.comp.dragging { opacity:.4; }
+.comp.drop-before { box-shadow:0 -3px 0 var(--g-hw); }
+
+/* ---------- controls ---------- */
+.ctl { position:relative; display:flex; align-items:center; gap:10px; min-height:40px; border-bottom:1px solid var(--rule); }
+.density-compact .ctl { min-height:30px; font-size:14px; }
+.ctl:last-child { border-bottom:0; }
+.ctl .lab { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ctl .val { color:var(--mute); font-size:14px; }
+.ctl .del { display:none; position:absolute; right:-6px; top:4px; width:32px; height:32px; color:var(--mute); font-size:18px; }
+.edit-on .ctl .del { display:block; }
+.edit-on .ctl { padding-right:28px; }
+.edit-on .ctl .del:hover { color:var(--bad); }
+.ctl .ack { position:absolute; right:0; top:2px; font-size:11px; color:var(--mute); opacity:0; transition:opacity .18s; pointer-events:none; }
+.ctl .ack.show { opacity:1; }
+.ctl .ack.bad { color:var(--bad); }
+.edit-on .ctl .ack { display:none; }
+.edit-on .ctl :is(.word,.tog,.menu-w,.track,.pad) { pointer-events:none; }
+
+/* pulses: a row of words, blue, bold while pressed */
+.words { display:flex; flex-wrap:wrap; gap:0 18px; flex:1 1 auto; }
+.word { color:var(--ctl); padding:8px 0; min-height:40px; }
+.density-compact .word { min-height:30px; padding:4px 0; }
+.word:hover { font-weight:700; }
+.word.hit { font-weight:700; color:var(--ink); }
+.word.rec { color:var(--rec); }
+/* toggle: a dot that fills */
+.tog { display:flex; align-items:center; gap:10px; min-height:40px; flex:1 1 auto; text-align:left; }
+.tog .dot { width:11px; height:11px; border-radius:50%; border:1px solid var(--ctl); flex:0 0 auto; transition:background .18s; }
+.tog.on .dot { background:var(--ctl); }
+.tog.rec .dot { border-color:var(--rec); } .tog.rec.on .dot { background:var(--rec); }
+.tog.on .lab { font-weight:700; }
+/* menu: plain words, the chosen one bold and blue */
+.menu-w { display:flex; flex-wrap:wrap; gap:0 14px; }
+.menu-w button { color:var(--mute); padding:8px 0; }
+.menu-w button.on { color:var(--ctl); font-weight:700; }
+/* slider: a fine line, blue up to the value; generous hit area; double-click = default */
+.slider { flex-direction:column; align-items:stretch; gap:0; padding:6px 0 4px; }
+.slider .row { display:flex; justify-content:space-between; gap:10px; }
+.track { position:relative; height:26px; cursor:ew-resize; touch-action:none; }
+.track::before { content:""; position:absolute; left:0; right:0; top:12px; height:1px; background:var(--rule); }
+.track .fill { position:absolute; left:0; top:12px; height:2px; margin-top:-0.5px; background:var(--ctl); }
+.track .knob { position:absolute; top:7px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:var(--ctl); }
+.track .def { position:absolute; top:9px; width:1px; height:8px; background:var(--mute); }
+/* readouts and graphs: grey / white, never blue */
+canvas.graph { display:block; width:100%; height:64px; margin:6px 0 4px; }
+canvas.graph.tall { height:150px; }
+canvas.graph.square { height:auto; aspect-ratio:1/1; max-width:230px; margin:6px auto 8px; }
+.ctl.menu-row { flex-wrap:wrap; gap:0 14px; }
+.ctl.menu-row .menu-w { margin-left:auto; justify-content:flex-end; }
+.pad { touch-action:none; cursor:crosshair; }
+.gcap { display:flex; justify-content:space-between; font-size:12px; color:var(--mute); margin-bottom:6px; }
+.graphwrap { flex-direction:column; align-items:stretch; }
+
+/* pinned phrases strip */
+.pinned { display:flex; flex-wrap:wrap; gap:0 22px; margin:4px 0 0; }
+.pinned .word { font-size:18px; }
+.pinned .ph-meta { display:block; font-size:11px; color:var(--mute); line-height:1; }
+
+/* ---------- build page ---------- */
+.flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:0 32px; }
+.step { border-top:1px solid var(--rule); padding:8px 0 20px; }
+.step h3 { font-size:14px; font-weight:500; margin:0 0 8px; color:var(--mute); }
+.step h3 b { color:var(--ink); font-weight:500; }
+.step.is-current h3 b { color:var(--ctl); }
+.step.locked { opacity:.35; pointer-events:none; }
+.pick { display:flex; flex-direction:column; }
+.pick button { text-align:left; padding:8px 0; border-bottom:1px solid var(--rule); display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
+.pick button:last-child { border-bottom:0; }
+.pick button .t { color:var(--mute); font-size:12px; }
+.pick button.on { color:var(--ctl); font-weight:700; }
+.pick button.on .t { font-weight:400; }
+.pick .gdot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--g); margin-right:8px; }
+.field { display:flex; flex-direction:column; margin:0 0 10px; }
+.field span { font-size:12px; color:var(--mute); }
+.preview-box { border:1px dashed var(--rule); border-radius:3px; padding:6px 12px; margin:6px 0 12px; }
+.actions { display:flex; gap:24px; flex-wrap:wrap; }
+.act { color:var(--ctl); font-weight:700; padding:10px 0; min-height:44px; }
+.act.main { color:var(--g-hw); }
+.act[disabled] { color:var(--mute); font-weight:400; cursor:default; }
+
+/* ---------- lists (notes, hub) ---------- */
+.list > div { padding:10px 0; border-bottom:1px solid var(--rule); }
+.list > div:last-child { border-bottom:0; }
+.list time { display:block; font-size:12px; color:var(--mute); }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:0 40px; }
+.sec { margin:0 0 32px; padding-top:8px; border-top:1px solid var(--rule); }
+.sec > summary { font-size:14px; font-weight:500; color:var(--mute); padding:2px 0 8px; }
+table { border-collapse:collapse; width:100%; font-size:14px; }
+td,th { text-align:left; padding:8px 12px 8px 0; border-bottom:1px solid var(--rule); font-weight:400; }
+th { color:var(--mute); font-size:12px; }
+.ldot { display:inline-block; width:9px; height:9px; border-radius:50%; border:1px solid var(--bad); margin-right:8px; }
+.ldot.on { background:var(--ok); border-color:var(--ok); }
+.log { max-height:420px; overflow:auto; }
+.log div { padding:3px 0; border-bottom:1px solid var(--rule); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.log .out { color:var(--ctl); } .log .in { color:var(--mute); } .log .err { color:var(--bad); }
+
+#toast { position:fixed; left:50%; bottom:max(20px,env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:200;
+  border:1px solid var(--ink); background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+  padding:10px 14px; font-size:14px; opacity:0; transition:opacity .18s ease-out; pointer-events:none; max-width:92vw; }
+#toast.show { opacity:1; }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<nav class="toolbar" aria-label="Talk to me">
+  <span class="brand">Talk to me<small>prototype · sample data</small></span>
+  <span class="sep"></span>
+  <button class="tb is-active" data-page="live">Live</button>
+  <button class="tb" data-page="build">New control</button>
+  <button class="tb" data-page="notes">Say &amp; notes</button>
+  <button class="tb" data-page="hub">Hub</button>
+  <span class="sep"></span>
+  <details class="menu"><summary class="tb">Folding</summary><div class="menu-panel">
+    <button data-fold="open">Expand all</button>
+    <button data-fold="close">Collapse all</button>
+    <button data-fold="targets">Targets only</button>
+    <hr>
+    <button id="densityBtn">Compact controls</button>
+  </div></details>
+  <details class="menu"><summary class="tb">Groups</summary><div class="menu-panel" id="groupFilter"></div></details>
+  <input class="search" id="search" placeholder="Search controls" autocomplete="off" spellcheck="false">
+  <span class="spacer"></span>
+  <button class="tb" id="editBtn" title="Arrange sections and remove controls; nothing is sent while editing">Edit</button>
+  <button class="tb" id="themeBtn">Day</button>
+  <span class="tb" id="hubState"><span class="ldot on"></span>2 live</span>
+</nav>
+
+<main>
+  <!-- ================= LIVE ================= -->
+  <section data-view="live">
+    <p class="edit-banner">Editing: drag a section by ⋮⋮ to move it, × removes a control, “+ control” starts a new one there. Nothing is sent while editing. Click Edit again to finish.</p>
+    <details class="fold target" open data-fold-id="pinned">
+      <summary class="h1">Pinned <span class="meta">saved phrases, also spoken or typed under Say</span></summary>
+      <div class="pinned" id="pinned"></div>
+    </details>
+    <div id="targets"></div>
+  </section>
+
+  <!-- ================= BUILD ================= -->
+  <section data-view="build" hidden>
+    <p class="page-note">A new control in five steps. Each target reports the components it lets the hub reach and their parameters, so you pick rather than type. The control is tried before it goes to Live.</p>
+    <div class="flow" id="flow"></div>
+  </section>
+
+  <!-- ================= NOTES ================= -->
+  <section data-view="notes" hidden>
+    <div class="two">
+      <div>
+        <details class="fold sec" open><summary>Say something</summary>
+          <form id="sayForm" style="display:flex;gap:20px;align-items:flex-end">
+            <input id="sayText" style="flex:1" placeholder="e.g. start, or status" autocomplete="off">
+            <button class="act">Send</button>
+          </form>
+          <p class="page-note" style="margin-top:10px">A saved phrase runs its command, “status” reports every target, anything else becomes a note. The same works by voice.</p>
+        </details>
+        <details class="fold sec" open><summary>Phrases</summary><div class="list" id="phrases"></div></details>
+      </div>
+      <details class="fold sec" open><summary>Notes</summary><div class="list" id="notes"></div></details>
+    </div>
+  </section>
+
+  <!-- ================= HUB ================= -->
+  <section data-view="hub" hidden>
+    <details class="fold sec" open><summary>Targets</summary>
+      <table><thead><tr><th>Target</th><th>Since</th><th>Components</th><th>Round trip</th><th>Last</th></tr></thead><tbody id="hubTable"></tbody></table>
+    </details>
+    <div class="two">
+      <details class="fold sec" open><summary>Messages</summary><div class="log mono" id="log"></div></details>
+      <details class="fold sec" open><summary>This device</summary>
+        <div class="list">
+          <div><time>Hub</time>talk-to-me.&lt;account&gt;.workers.dev</div>
+          <div><time>Token</time>kept in this browser only · <button class="act" style="min-height:0;padding:0">Forget</button></div>
+          <div><time>Layout</time>sections, order and folding are stored on the hub, so every phone shows the same Live page</div>
+        </div>
+      </details>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const GROUPS = { sensing:"Sensing", spatial:"Spatial logic", calc:"Calculations", "360":"360 video", video:"Video output", sound:"Sound", audio:"Audio analysis", sim:"Simulator", hw:"Hardware & software", plain:"Other" };
+
+// ---------------- sample model: what targets would report on connect ----------------
+// kinds: pulse (words), toggle, menu, slider, readout, spark, meters, pad, path, dial, curve, progress
+const TARGETS = [
+ { name:"macbook-td", live:true, since:"14:02", rtt:38, comps:[
+  { id:"timer1", name:"timer_comp", group:"plain", ctls:[
+    { k:"pulse", words:[["Start","/timer1/start"],["Stop","/timer1/stop"],["Initialize","/timer1/initialize"]] },
+    { k:"slider", label:"Length", addr:"/timer1/length", min:1, max:60, v:10, def:10, unit:" s" },
+    { k:"progress", label:"Done", src:"timer" },
+    { k:"readout", label:"Status", src:"timerStatus" } ]},
+  { id:"audio", name:"audio_analysis_ctrl", group:"audio", ctls:[
+    { k:"meters", label:"Low · Mid · High · Total", n:4, names:["Low","Mid","High","Total"] },
+    { k:"spark", label:"Total, last 10 s", src:"total" },
+    { k:"slider", label:"Intensity", addr:"/audio/intensity", min:0, max:2, v:1, def:1 },
+    { k:"slider", label:"Sensitivity", addr:"/audio/sensitivity", min:0, max:1, v:.5, def:.5 },
+    { k:"curve", label:"Curve", addr:"/audio/curve" } ]},
+  { id:"ambi", name:"Ambisonics_sound_ctrl", group:"sound", ctls:[
+    { k:"toggle", label:"Mute", addr:"/ambi/mute", v:0 },
+    { k:"slider", label:"Master", addr:"/ambi/master", min:-60, max:6, v:-6, def:0, unit:" dB" },
+    { k:"pad", label:"Listener, top view", addr:"/ambi/listener", x:.5, y:.62 },
+    { k:"meters", label:"Channels 1–16", n:16, thin:true } ]},
+  { id:"nav", name:"nav360", group:"360", ctls:[
+    { k:"pulse", words:[["Play","/nav/play"],["Pause","/nav/pause"],["Restart","/nav/restart"]] },
+    { k:"menu", label:"Film", addr:"/nav/film", opts:["Atrium","Street","Forest","Studio"], v:0 },
+    { k:"dial", label:"Heading", src:"heading" },
+    { k:"slider", label:"Speed", addr:"/nav/speed", min:0, max:2, v:1, def:1, unit:"×" } ]},
+  { id:"path", name:"path_recorder", group:"spatial", ctls:[
+    { k:"toggle", label:"Record", addr:"/path/record", v:0, rec:true },
+    { k:"pulse", words:[["Play","/path/play"],["Clear","/path/clear"]] },
+    { k:"path", label:"Path, top view" },
+    { k:"readout", label:"Points", src:"points" } ]},
+  { id:"kinect", name:"Azure_Kinect_sensor", group:"sensing", ctls:[
+    { k:"toggle", label:"Tracking", addr:"/kinect/tracking", v:1 },
+    { k:"readout", label:"Bodies", src:"bodies" },
+    { k:"spark", label:"Head height, m", src:"head" } ]},
+  { id:"rec", name:"video_recorder", group:"video", ctls:[
+    { k:"toggle", label:"Record", addr:"/rec/record", v:0, rec:true },
+    { k:"pulse", words:[["Still","/rec/still"]] },
+    { k:"toggle", label:"Use 1 · simulator", addr:"/rec/use1", v:1 },
+    { k:"toggle", label:"Use 2 · nav360 turned", addr:"/rec/use2", v:1 },
+    { k:"toggle", label:"Use 3 · wall", addr:"/rec/use3", v:0 },
+    { k:"menu", label:"Format", addr:"/rec/format", opts:["ProRes","H.264","Hap","PNG"], v:1 } ]},
+  { id:"wall", name:"projection_wall", group:"video", ctls:[
+    { k:"slider", label:"Brightness", addr:"/wall/brightness", min:0, max:1, v:.85, def:1 },
+    { k:"toggle", label:"Blackout", addr:"/wall/blackout", v:0 } ]},
+ ]},
+ { name:"lab2-td", live:true, since:"09:41", rtt:61, comps:[
+  { id:"dir", name:"CALC_direction", group:"calc", ctls:[
+    { k:"menu", label:"Test body", addr:"/dir/testbody", opts:["Off","Mouse","Sliders","Slow spin"], v:3 },
+    { k:"dial", label:"Degrees", src:"spin" },
+    { k:"spark", label:"Pitch", src:"pitch" },
+    { k:"toggle", label:"Flip facing", addr:"/dir/flip", v:0 } ]},
+  { id:"sim", name:"lab_simulator", group:"sim", ctls:[
+    { k:"menu", label:"Room", addr:"/sim/room", opts:["Lab","Studio","Hall"], v:0 },
+    { k:"pad", label:"Visitor, top view", addr:"/sim/visitor", x:.3, y:.4 },
+    { k:"toggle", label:"Show cone", addr:"/sim/cone", v:1 } ]},
+  { id:"midi", name:"midi_map (future)", group:"hw", ctls:[
+    { k:"readout", label:"Last note", src:"midi" },
+    { k:"pulse", words:[["Learn","/midi/learn"],["Forget","/midi/forget"]] } ]},
+ ]},
+ { name:"nuc-max", live:false, since:"offline since 13:20", rtt:null, comps:[
+  { id:"maxspat", name:"spat_patch", group:"sound", ctls:[
+    { k:"slider", label:"Room size", addr:"/spat/room", min:0, max:1, v:.4, def:.5 },
+    { k:"pulse", words:[["Panic","/spat/panic"]] } ]},
+ ]},
+];
+const PHRASES = [
+  { phrase:"start", target:"macbook-td", addr:"/timer1/start" },
+  { phrase:"stop", target:"macbook-td", addr:"/timer1/stop" },
+  { phrase:"length ten", target:"macbook-td", addr:"/timer1/length", args:[10] },
+  { phrase:"lights out", target:"macbook-td", addr:"/wall/blackout", args:[1] },
+  { phrase:"next film", target:"macbook-td", addr:"/nav/film", args:["Street"] },
+];
+const NOTES = [
+  { text:"projector on the left wall flickers after 20 min", at:"14:12" },
+  { text:"try the slow spin with visitors", at:"13:55" },
+  { text:"Kinect loses the second body near the door", at:"11:03" },
+];
+
+// ---------------- persistence of the layout (would be stored on the hub) ----------------
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem("ttm.proto." + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("ttm.proto." + k, JSON.stringify(v)); } catch {} },
+};
+const folded = new Set(store.get("folded", []));
+
+// ---------------- sending (simulated) ----------------
+const log = [];
+function addLog(dir, text) { log.unshift({ dir, text, at:new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}) }); log.length = Math.min(log.length, 200); if (!$("[data-view=hub]").hidden) renderLog(); }
+function send(target, addr, args, ctlEl) {
+  if (document.body.classList.contains("edit-on")) return;
+  const t = TARGETS.find((x) => x.name === target);
+  addLog("out", `→ ${target} ${JSON.stringify({ type:"command", address:addr, args })}`);
+  setTimeout(() => {
+    const ok = t && t.live;
+    addLog(ok ? "in" : "err", ok ? `← ${target} {"address":"${addr}","ok":true}` : `× ${target} offline, not sent`);
+    if (ctlEl) ack(ctlEl, ok ? "done" : "offline", !ok);
+  }, t && t.live ? t.rtt : 80);
+}
+function ack(el, text, bad) {
+  let a = el.querySelector(":scope > .ack");
+  if (!a) { a = document.createElement("span"); a.className = "ack"; el.appendChild(a); }
+  a.textContent = text; a.classList.toggle("bad", !!bad); a.classList.add("show");
+  clearTimeout(a._t); a._t = setTimeout(() => a.classList.remove("show"), 900);
+}
+let toastT;
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2400); }
+
+// ---------------- graphs ----------------
+const graphs = [];
+function graph(cls, draw) {
+  const c = document.createElement("canvas"); c.className = "graph " + (cls || "");
+  graphs.push({ c, draw }); return c;
+}
+function ctx2d(c) {
+  const r = c.getBoundingClientRect(); const d = devicePixelRatio || 1;
+  if (!r.width) return null;
+  if (c.width !== Math.round(r.width * d) || c.height !== Math.round(r.height * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
+  const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height);
+  return [g, r.width, r.height];
+}
+const hist = {}; function push(key, v, n = 300) { (hist[key] ||= []).push(v); if (hist[key].length > n) hist[key].shift(); return hist[key]; }
+function sim(src, t) {
+  switch (src) {
+    case "total": return .45 + .35 * Math.sin(t * 1.3) * Math.sin(t * .37) + .08 * Math.random();
+    case "head": return 1.62 + .05 * Math.sin(t * .8) + .02 * Math.random();
+    case "pitch": return 12 * Math.sin(t * .5);
+    default: return 0;
+  }
+}
+function drawSpark(src) {
+  return (c, t) => {
+    const k = ctx2d(c); if (!k) return; const [g, w, h] = k; const data = push(src, sim(src, t));
+    const lo = Math.min(...data), hi = Math.max(...data), span = hi - lo || 1;
+    g.strokeStyle = css("--rule"); g.lineWidth = 1; g.beginPath(); g.moveTo(0, h - .5); g.lineTo(w, h - .5); g.stroke();
+    g.strokeStyle = css("--ink"); g.lineWidth = 1.25; g.beginPath();
+    data.forEach((v, i) => { const x = i / 299 * w, y = h - 4 - (v - lo) / span * (h - 8); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+    const last = data[data.length - 1]; c._cap && (c._cap.textContent = last.toFixed(2));
+  };
+}
+function drawMeters(n, thin) {
+  const peaks = Array(n).fill(0);
+  return (c, t) => {
+    const k = ctx2d(c); if (!k) return; const [g, w, h] = k; const row = h / n;
+    for (let i = 0; i < n; i++) {
+      const v = Math.max(0, Math.min(1, .5 + .4 * Math.sin(t * (1.1 + i * .17) + i) * Math.sin(t * .3 + i * .5) + .05 * Math.random()));
+      peaks[i] = Math.max(v, peaks[i] - .006);
+      const y = i * row + row / 2;
+      g.fillStyle = css("--rule"); g.fillRect(0, y - .5, w, 1);
+      g.fillStyle = css("--ink"); g.fillRect(0, y - (thin ? 1 : 2), v * w, thin ? 2 : 4);
+      g.fillStyle = css("--rec"); g.fillRect(peaks[i] * w - 1, y - (thin ? 3 : 5), 2, thin ? 6 : 10);
+    }
+  };
+}
+function drawProgress(c, t) {
+  const k = ctx2d(c); if (!k) return; const [g, w, h] = k; const p = (t / 10) % 1;
+  g.fillStyle = css("--rule"); g.fillRect(0, h / 2 - .5, w, 1); g.fillStyle = css("--ink"); g.fillRect(0, h / 2 - 1.5, p * w, 3);
+  c._cap && (c._cap.textContent = Math.round(p * 100) + " %");
+}
+function drawDial(src) {
+  return (c, t) => {
+    const k = ctx2d(c); if (!k) return; const [g, w, h] = k; const r = Math.min(w, h) / 2 - 6, cx = w / 2, cy = h / 2;
+    const deg = src === "spin" ? (t * 24) % 360 : (200 + 60 * Math.sin(t * .4)) % 360; const a = (deg - 90) * Math.PI / 180;
+    g.strokeStyle = css("--rule"); g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 4; i++) { const b = i * Math.PI / 2; g.beginPath(); g.moveTo(cx + Math.cos(b) * (r - 5), cy + Math.sin(b) * (r - 5)); g.lineTo(cx + Math.cos(b) * r, cy + Math.sin(b) * r); g.stroke(); }
+    g.strokeStyle = css("--ink"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); g.stroke();
+    c._cap && (c._cap.textContent = Math.round(deg) + "°");
+  };
+}
+function drawRoom(g, w, h) { g.strokeStyle = css("--rule"); g.lineWidth = 1; g.strokeRect(.5, .5, w - 1, h - 1); g.fillStyle = css("--mute"); g.font = "11px Arial"; g.fillText("front", w / 2 - 13, 13); }
+function drawPad(ctl) {
+  return (c) => {
+    const k = ctx2d(c); if (!k) return; const [g, w, h] = k; drawRoom(g, w, h);
+    const x = ctl.x * w, y = ctl.y * h;
+    g.strokeStyle = css("--rule"); g.beginPath(); g.arc(x, y, 18, 0, Math.PI * 2); g.stroke();   // grab area cue
+    g.fillStyle = css("--ctl"); g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill();
+    c._cap && (c._cap.textContent = `x ${(ctl.x * 5 - 2.5).toFixed(2)} · z ${(ctl.y * 5).toFixed(2)} m`);
+  };
+}
+function drawPath(c, t) {
+  const k = ctx2d(c); if (!k) return; const [g, w, h] = k; drawRoom(g, w, h);
+  const P = (s) => [w * (.5 + .32 * Math.sin(s) * Math.cos(s * .5)), h * (.5 + .3 * Math.sin(s * 1.5))];
+  g.strokeStyle = css("--ink"); g.lineWidth = 1.25; g.beginPath();
+  for (let i = 0; i <= 200; i++) { const [x, y] = P(i / 200 * Math.PI * 4); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+  const [x, y] = P((t * .25) % (Math.PI * 4)); g.fillStyle = css("--ink"); g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
+}
+function drawCurve(ctl) {
+  return (c) => {
+    const k = ctx2d(c); if (!k) return; const [g, w, h] = k; const lo = ctl.lo ?? .15, hi = ctl.hi ?? .85;
+    g.strokeStyle = css("--rule"); g.lineWidth = 1; g.strokeRect(.5, .5, w - 1, h - 1);
+    g.setLineDash([3, 3]); g.strokeStyle = css("--ctl"); [lo, hi].forEach((v) => { g.beginPath(); g.moveTo(v * w, 0); g.lineTo(v * w, h); g.stroke(); }); g.setLineDash([]);
+    g.strokeStyle = css("--ink"); g.lineWidth = 1.5; g.beginPath();
+    for (let i = 0; i <= 100; i++) { const x = i / 100, s = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); const y = s * s * (3 - 2 * s); i ? g.lineTo(x * w, h - y * (h - 4) - 2) : g.moveTo(x * w, h - y * (h - 4) - 2); }
+    g.stroke();
+    g.fillStyle = css("--mute"); g.fillRect(w * .22, h - 3, w * .5, 2);   // measured range along the foot
+    c._cap && (c._cap.textContent = `${Math.round(-60 + lo * 60)} … ${Math.round(-60 + hi * 60)} dB`);
+  };
+}
+let running = true;
+function loop(ms) {
+  if (running) { const t = ms / 1000; for (const gr of graphs) if (gr.c.isConnected && gr.c.offsetParent) gr.draw(gr.c, t); }
+  requestAnimationFrame(loop);
+}
+document.addEventListener("visibilitychange", () => { running = !document.hidden; });
+
+// ---------------- controls ----------------
+const readouts = [];
+function ctlRow(cls) { const d = document.createElement("div"); d.className = "ctl " + (cls || ""); return d; }
+function delBtn(row, comp, ctl) {
+  const b = document.createElement("button"); b.className = "del"; b.textContent = "×"; b.title = "Remove this control";
+  b.onclick = () => { comp.ctls.splice(comp.ctls.indexOf(ctl), 1); row.remove(); toast("Removed. Undo in the Edit menu (would-be)."); };
+  return b;
+}
+function renderCtl(target, comp, ctl) {
+  const lab = (t) => `<span class="lab">${t}</span>`;
+  let row;
+  switch (ctl.k) {
+    case "pulse": {
+      row = ctlRow(); const ws = document.createElement("div"); ws.className = "words";
+      ctl.words.forEach(([w, a]) => { const b = document.createElement("button"); b.className = "word"; b.textContent = w; b.title = a;
+        b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target.name, a, [], row); }; ws.appendChild(b); });
+      row.appendChild(ws); row.dataset.search = ctl.words.map((w) => w[0]).join(" "); break;
+    }
+    case "toggle": {
+      row = ctlRow(); const b = document.createElement("button"); b.className = "tog" + (ctl.rec ? " rec" : "") + (ctl.v ? " on" : "");
+      b.innerHTML = `<span class="dot"></span>${lab(ctl.label)}`; b.title = ctl.addr;
+      b.onclick = () => { ctl.v = ctl.v ? 0 : 1; b.classList.toggle("on", !!ctl.v); send(target.name, ctl.addr, [ctl.v], row); };
+      row.appendChild(b); row.dataset.search = ctl.label; break;
+    }
+    case "menu": {
+      row = ctlRow("menu-row"); row.innerHTML = `<span class="lab" style="flex:0 0 auto">${ctl.label}</span>`;
+      const m = document.createElement("div"); m.className = "menu-w";
+      ctl.opts.forEach((o, i) => { const b = document.createElement("button"); b.textContent = o; b.classList.toggle("on", i === ctl.v);
+        b.onclick = () => { ctl.v = i; $$("button", m).forEach((x, j) => x.classList.toggle("on", j === i)); send(target.name, ctl.addr, [o], row); }; m.appendChild(b); });
+      row.appendChild(m); row.dataset.search = ctl.label + " " + ctl.opts.join(" "); break;
+    }
+    case "slider": {
+      row = ctlRow("slider"); const fmt = (v) => (Math.abs(ctl.max - ctl.min) > 10 ? Math.round(v) : v.toFixed(2)) + (ctl.unit || "");
+      row.innerHTML = `<div class="row">${lab(ctl.label)}<span class="val num"></span></div><div class="track" title="${ctl.addr} · double-click: default"><span class="fill"></span><span class="def"></span><span class="knob"></span></div>`;
+      const tr = $(".track", row), val = $(".val", row);
+      const show = () => { const p = (ctl.v - ctl.min) / (ctl.max - ctl.min) * 100; $(".fill", tr).style.width = p + "%"; $(".knob", tr).style.left = p + "%"; val.textContent = fmt(ctl.v); };
+      $(".def", tr).style.left = ((ctl.def - ctl.min) / (ctl.max - ctl.min) * 100) + "%";
+      let last = 0; const set = (e) => { const r = tr.getBoundingClientRect(); ctl.v = ctl.min + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (ctl.max - ctl.min); show();
+        const now = performance.now(); if (now - last > 80) { last = now; send(target.name, ctl.addr, [+ctl.v.toFixed(3)], row); } };
+      tr.addEventListener("pointerdown", (e) => { tr.setPointerCapture(e.pointerId); set(e); });
+      tr.addEventListener("pointermove", (e) => { if (tr.hasPointerCapture(e.pointerId)) set(e); });
+      tr.addEventListener("dblclick", () => { ctl.v = ctl.def; show(); send(target.name, ctl.addr, [ctl.def], row); });
+      show(); row.dataset.search = ctl.label; break;
+    }
+    case "readout": {
+      row = ctlRow(); row.innerHTML = `${lab(ctl.label)}<span class="val num"></span>`; readouts.push({ el:$(".val", row), src:ctl.src }); row.dataset.search = ctl.label; break;
+    }
+    default: {   // graphs
+      row = ctlRow("graphwrap"); const cap = document.createElement("div"); cap.className = "gcap"; cap.innerHTML = `<span>${ctl.label}</span><span class="num"></span>`;
+      let c;
+      if (ctl.k === "spark") c = graph("", drawSpark(ctl.src));
+      if (ctl.k === "meters") c = graph(ctl.n > 6 ? "tall" : "", drawMeters(ctl.n, ctl.thin));
+      if (ctl.k === "progress") { c = graph("", drawProgress); c.style.height = "18px"; }
+      if (ctl.k === "dial") { c = graph("square", drawDial(ctl.src)); c.style.maxWidth = "140px"; c.style.margin = "0 auto 6px"; }
+      if (ctl.k === "path") c = graph("square", drawPath);
+      if (ctl.k === "curve") c = graph("", drawCurve(ctl));
+      if (ctl.k === "pad") { c = graph("square pad", drawPad(ctl)); c.title = ctl.addr + " · drag the blue dot";
+        const mv = (e) => { const r = c.getBoundingClientRect(); ctl.x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); ctl.y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); };
+        let last = 0; c.addEventListener("pointerdown", (e) => { c.setPointerCapture(e.pointerId); mv(e); });
+        c.addEventListener("pointermove", (e) => { if (!c.hasPointerCapture(e.pointerId)) return; mv(e); const n = performance.now(); if (n - last > 80) { last = n; send(target.name, ctl.addr, [+(ctl.x * 5 - 2.5).toFixed(2), +(ctl.y * 5).toFixed(2)], row); } });
+      }
+      c._cap = $(".num", cap); row.append(cap, c); row.dataset.search = ctl.label;
+    }
+  }
+  row.appendChild(delBtn(row, comp, ctl));
+  return row;
+}
+
+// ---------------- live page ----------------
+function foldEl(id, cls, summaryHTML, open = true) {
+  const d = document.createElement("details"); d.className = "fold " + (cls || ""); d.dataset.foldId = id;
+  d.open = open && !folded.has(id); d.innerHTML = `<summary>${summaryHTML}</summary>`;
+  d.addEventListener("toggle", () => { d.open ? folded.delete(id) : folded.add(id); store.set("folded", [...folded]); });
+  return d;
+}
+function renderLive() {
+  const root = $("#targets"); root.innerHTML = ""; readouts.length = 0;
+  const pin = $("#pinned"); pin.innerHTML = "";
+  PHRASES.forEach((p) => { const w = document.createElement("div"); const b = document.createElement("button"); b.className = "word"; b.textContent = p.phrase;
+    b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(p.target, p.addr, p.args || [], w); toast(`“${p.phrase}” → ${p.target} ${p.addr}`); };
+    w.className = "ctl"; w.style.border = "0"; w.append(b); pin.append(w); });
+  const order = store.get("order", {});
+  TARGETS.forEach((t) => {
+    const tf = foldEl("t:" + t.name, "target" + (t.live ? "" : " offline"),
+      `<span class="h1"><span><span class="ldot ${t.live ? "on" : ""}"></span>${t.name}</span><span class="meta">${t.live ? "live since " + t.since + " · " + t.rtt + " ms" : t.since + " · controls wait until it is back"}</span></span>`);
+    tf.classList.add("target");
+    const cols = document.createElement("div"); cols.className = "cols";
+    const comps = [...t.comps].sort((a, b) => (order[t.name] || []).indexOf(a.id) - (order[t.name] || []).indexOf(b.id));
+    comps.forEach((c) => {
+      const box = document.createElement("div"); box.className = "comp"; box.style.setProperty("--g", `var(--g-${c.group})`); box.dataset.id = c.id; box.dataset.group = c.group;
+      const f = foldEl(`c:${t.name}:${c.id}`, "", `<span><span class="handle" title="Drag to move">⋮⋮</span>${c.name}</span><span class="addr">/${c.id} · ${GROUPS[c.group]}</span>`);
+      const body = document.createElement("div"); body.className = "body";
+      c.ctls.forEach((ctl) => body.appendChild(renderCtl(t, c, ctl)));
+      const add = document.createElement("button"); add.className = "word edit-only"; add.textContent = "+ control"; add.style.display = "none";
+      add.onclick = () => { draft = { target:t.name, comp:c.id }; go("build"); };
+      body.appendChild(add); f.appendChild(body); box.appendChild(f); cols.appendChild(box);
+      // drag to reorder (edit mode)
+      box.draggable = false;
+      $(".handle", box).addEventListener("pointerdown", () => { box.draggable = true; });
+      box.addEventListener("dragstart", (e) => { box.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
+      box.addEventListener("dragend", () => { box.classList.remove("dragging"); box.draggable = false; $$(".drop-before").forEach((x) => x.classList.remove("drop-before"));
+        order[t.name] = $$(".comp", cols).map((x) => x.dataset.id); store.set("order", order); });
+      box.addEventListener("dragover", (e) => { e.preventDefault(); const d = $(".dragging", cols); if (!d || d === box) return; $$(".drop-before", cols).forEach((x) => x.classList.remove("drop-before")); box.classList.add("drop-before"); cols.insertBefore(d, box); });
+    });
+    tf.appendChild(cols); root.appendChild(tf);
+  });
+  applyFilters();
+}
+
+// ---------------- build page: the flow for a new control ----------------
+let draft = {};
+const PARS = {   // what a target would report for a component: name, style, range
+  timer1:[["start","Pulse"],["stop","Pulse"],["length","Float 1–60"],["cycle","Toggle"],["speed","Float 0–4"]],
+  audio:[["intensity","Float 0–2"],["sensitivity","Float 0–1"],["outputlow","Float 0–1"],["total","Channel (read)"]],
+  ambi:[["mute","Toggle"],["master","Float −60–6 dB"],["listener","XY"],["channel1","Channel (read)"]],
+  nav:[["play","Pulse"],["film","Menu"],["speed","Float 0–2"],["heading","Channel (read)"]],
+  path:[["record","Toggle"],["play","Pulse"],["clear","Pulse"],["points","Int (read)"]],
+  kinect:[["tracking","Toggle"],["bodies","Int (read)"],["headty","Channel (read)"]],
+  rec:[["record","Toggle"],["still","Pulse"],["format","Menu"],["use1","Toggle"]],
+  wall:[["brightness","Float 0–1"],["blackout","Toggle"]],
+  dir:[["testbody","Menu"],["degrees","Channel (read)"],["flip","Toggle"]],
+  sim:[["room","Menu"],["visitor","XY"],["cone","Toggle"]],
+  midi:[["learn","Pulse"],["lastnote","Int (read)"]],
+  maxspat:[["room","Float 0–1"],["panic","Pulse"]],
+};
+const KINDS = { Pulse:["Button"], Toggle:["Switch","Button (flip)"], Menu:["Words","Button per choice"], XY:["Pad (top view)","Two sliders"],
+  Float:["Slider","Number","Graph (read back)"], Int:["Number","Graph"], Channel:["Graph","Number","Meter","Dial"] };
+function kindsFor(style) { return KINDS[style.split(" ")[0]] || ["Number"]; }
+function renderFlow() {
+  const f = $("#flow"); f.innerHTML = "";
+  const step = (n, title, done, cur, inner) => { const s = document.createElement("div"); s.className = "step" + (cur ? " is-current" : "") + (!done && !cur ? " locked" : "");
+    s.innerHTML = `<h3><b>${n}</b> · ${title}</h3>`; s.appendChild(inner); f.appendChild(s); };
+  const pick = (items, sel, on) => { const p = document.createElement("div"); p.className = "pick";
+    items.forEach((it) => { const b = document.createElement("button"); b.innerHTML = it.html; b.classList.toggle("on", it.key === sel); b.onclick = () => on(it.key); p.appendChild(b); }); return p; };
+  const t = TARGETS.find((x) => x.name === draft.target), c = t && t.comps.find((x) => x.id === draft.comp);
+  const par = c && (PARS[c.id] || []).find((p) => p[0] === draft.par);
+  step(1, "Target", !!t, !t, pick(TARGETS.map((x) => ({ key:x.name, html:`<span><span class="ldot ${x.live ? "on" : ""}"></span>${x.name}</span><span class="t">${x.live ? x.comps.length + " components" : "offline"}</span>` })),
+    draft.target, (k) => { draft = { target:k }; renderFlow(); }));
+  step(2, "Component", !!c, t && !c, t ? pick(t.comps.map((x) => ({ key:x.id, html:`<span style="--g:var(--g-${x.group})"><span class="gdot"></span>${x.name}</span><span class="t">/${x.id}</span>` })),
+    draft.comp, (k) => { draft = { target:draft.target, comp:k }; renderFlow(); }) : document.createElement("div"));
+  step(3, "Parameter", !!par, c && !par, c ? pick((PARS[c.id] || []).map(([n, s]) => ({ key:n, html:`<span>${n}</span><span class="t">${s}</span>` })),
+    draft.par, (k) => { draft.par = k; draft.kind = null; renderFlow(); }) : document.createElement("div"));
+  const s4 = document.createElement("div");
+  if (par) {
+    const kinds = kindsFor(par[1]); draft.kind ||= kinds[0]; draft.label ??= par[0][0].toUpperCase() + par[0].slice(1);
+    s4.appendChild(pick(kinds.map((k) => ({ key:k, html:`<span>${k}</span><span class="t">${k === kinds[0] ? "suggested" : ""}</span>` })), draft.kind, (k) => { draft.kind = k; renderFlow(); }));
+    s4.insertAdjacentHTML("beforeend", `<label class="field" style="margin-top:12px"><span>Label</span><input id="fLabel" value="${draft.label}"></label>
+      <label class="field"><span>Phrase, optional: say or type it to run this</span><input id="fPhrase" placeholder="e.g. lights out" value="${draft.phrase || ""}"></label>`);
+    $("#fLabel", s4).oninput = (e) => { draft.label = e.target.value; renderPreview(); };
+    $("#fPhrase", s4).oninput = (e) => { draft.phrase = e.target.value; };
+  }
+  step(4, "Control", false, !!par, s4);
+  const s5 = document.createElement("div");
+  if (par) {
+    s5.innerHTML = `<div class="gcap"><span>Preview, works: try it</span><span>/${c.id}/${par[0]}</span></div><div class="preview-box" id="pv"></div>
+      <label class="field"><span>Place in</span><select id="fPlace"><option>${c.name} (its component)</option><option>Pinned</option><option>New section…</option></select></label>
+      <div class="actions"><button class="act main" id="addLive">Add to Live</button><button class="act" id="cancel">Start over</button></div>`;
+    $("#addLive", s5).onclick = () => {
+      const a = `/${c.id}/${par[0]}`, ctl = makeCtl(draft.kind, draft.label, a);
+      const toPinned = $("#fPlace").selectedIndex === 1;
+      if (!toPinned) c.ctls.push(ctl);
+      if (toPinned || draft.phrase) PHRASES.push({ phrase:draft.phrase || draft.label.toLowerCase(), target:t.name, addr:a, args:[] });
+      draft = {}; renderLive(); go("live"); toast(`Added “${ctl.label || ctl.words?.[0][0]}” to ${c.name} on ${t.name}.`);
+    };
+    $("#cancel", s5).onclick = () => { draft = {}; renderFlow(); };
+  }
+  step(5, "Try and place", false, !!par, s5);
+  if (par) renderPreview();
+}
+function renderPreview() {
+  const pv = $("#pv"); if (!pv) return; pv.innerHTML = "";
+  const t = TARGETS.find((x) => x.name === draft.target), c = t.comps.find((x) => x.id === draft.comp);
+  const ctl = makeCtl(draft.kind, draft.label, `/${c.id}/${draft.par}`);
+  pv.appendChild(renderCtl(t, { ctls:[ctl] }, ctl));
+}
+// The control a chosen kind becomes (sample ranges and choices; a real target would report them).
+function makeCtl(k, label, a) {
+  if (k.startsWith("Button")) return { k:"pulse", words:[[label, a]] };
+  if (k === "Switch") return { k:"toggle", label, addr:a, v:0 };
+  if (k === "Slider" || k === "Two sliders") return { k:"slider", label, addr:a, min:0, max:1, v:.5, def:.5 };
+  if (k.startsWith("Pad")) return { k:"pad", label, addr:a, x:.5, y:.5 };
+  if (k === "Words") return { k:"menu", label, addr:a, opts:["A","B","C"], v:0 };
+  if (k.startsWith("Graph")) return { k:"spark", label, src:"total" };
+  if (k === "Dial") return { k:"dial", label, src:"spin" };
+  if (k === "Meter") return { k:"meters", label, n:1 };
+  return { k:"readout", label, src:"points" };
+}
+
+// ---------------- notes and hub pages ----------------
+function renderNotes() {
+  $("#phrases").innerHTML = PHRASES.map((p) => `<div><time>${p.target} · ${p.addr}${p.args && p.args.length ? " = " + p.args.join(", ") : ""}</time>${p.phrase}</div>`).join("");
+  $("#notes").innerHTML = NOTES.map((n) => `<div><time>${n.at}</time>${n.text}</div>`).join("");
+}
+function renderHub() {
+  $("#hubTable").innerHTML = TARGETS.map((t) => `<tr><td><span class="ldot ${t.live ? "on" : ""}"></span>${t.name}</td><td class="mute">${t.since}</td><td class="num">${t.comps.length}</td><td class="num mute">${t.rtt ? t.rtt + " ms" : "–"}</td><td class="mute">${t.live ? "ok" : "–"}</td></tr>`).join("");
+  renderLog();
+}
+function renderLog() { $("#log").innerHTML = log.length ? log.map((l) => `<div class="${l.dir}">${l.at}  ${l.text.replace(/</g, "&lt;")}</div>`).join("") : `<div class="in">Use a control on Live: what is sent and answered shows here.</div>`; }
+$("#sayForm").onsubmit = (e) => { e.preventDefault(); const v = $("#sayText").value.trim(); if (!v) return;
+  const p = PHRASES.find((x) => x.phrase === v.toLowerCase());
+  if (p) { send(p.target, p.addr, p.args || []); toast(`Ran “${p.phrase}” on ${p.target}.`); }
+  else if (v.toLowerCase() === "status") toast(TARGETS.map((t) => `${t.name} ${t.live ? "live" : "offline"}`).join(" · "));
+  else { NOTES.unshift({ text:v, at:new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) }); renderNotes(); toast("Saved as a note."); }
+  $("#sayText").value = ""; };
+
+// ---------------- toolbar ----------------
+function go(page) {
+  $$("[data-view]").forEach((s) => (s.hidden = s.dataset.view !== page));
+  $$(".tb[data-page]").forEach((b) => b.classList.toggle("is-active", b.dataset.page === page));
+  if (page === "build") renderFlow(); if (page === "notes") renderNotes(); if (page === "hub") renderHub();
+  scrollTo(0, 0);
+}
+$$(".tb[data-page]").forEach((b) => (b.onclick = () => go(b.dataset.page)));
+$$("details.menu").forEach((d) => d.addEventListener("toggle", () => {
+  if (!d.open) return; $$("details.menu").forEach((o) => o !== d && (o.open = false));
+  const r = d.querySelector("summary").getBoundingClientRect(), p = d.querySelector(".menu-panel"); p.style.left = Math.min(r.left, innerWidth - 220) + "px"; p.style.top = r.bottom + "px";
+}));
+document.addEventListener("click", (e) => { if (!e.target.closest("details.menu")) $$("details.menu").forEach((d) => (d.open = false)); });
+$$("[data-fold]").forEach((b) => (b.onclick = () => {
+  const m = b.dataset.fold;
+  $$("[data-view=live] details.fold").forEach((d) => { const isT = d.classList.contains("target"); d.open = m === "open" ? true : m === "close" ? false : isT; d.dispatchEvent(new Event("toggle")); });
+}));
+$("#densityBtn").onclick = () => { const on = document.body.classList.toggle("density-compact"); $("#densityBtn").textContent = on ? "Comfortable controls" : "Compact controls"; store.set("compact", on); };
+if (store.get("compact", false)) { document.body.classList.add("density-compact"); $("#densityBtn").textContent = "Comfortable controls"; }
+$("#editBtn").onclick = () => { const on = document.body.classList.toggle("edit-on"); $$(".edit-only").forEach((x) => (x.style.display = on ? "block" : "none")); $("#editBtn").textContent = on ? "Done" : "Edit"; };
+$("#themeBtn").onclick = () => { const h = document.documentElement; const day = h.classList.toggle("theme-day"); h.classList.toggle("theme-night", !day); $("#themeBtn").textContent = day ? "Night" : "Day"; };
+// group filter, as the catalogue's colour groups
+const hidden = new Set();
+$("#groupFilter").innerHTML = Object.entries(GROUPS).map(([k, v]) => `<label><input type="checkbox" checked data-g="${k}" style="accent-color:var(--g-${k})"><span style="color:var(--g-${k})">●</span>${v}</label>`).join("");
+$$("#groupFilter input").forEach((i) => (i.onchange = () => { i.checked ? hidden.delete(i.dataset.g) : hidden.add(i.dataset.g); applyFilters(); }));
+$("#search").oninput = applyFilters;
+function applyFilters() {
+  const q = $("#search").value.trim().toLowerCase();
+  $$("#targets .comp").forEach((box) => {
+    // a component name match shows all its controls; otherwise only the controls that match
+    const nameHit = !q || $("summary", box).textContent.toLowerCase().includes(q);
+    let any = false;
+    $$(".ctl", box).forEach((r) => { r.hidden = !nameHit && !(r.dataset.search || "").toLowerCase().includes(q); any ||= !r.hidden; });
+    box.hidden = hidden.has(box.dataset.group) || !any;
+    if (q && !box.hidden) $("details", box).open = true;
+  });
+}
+// readouts tick
+let tick = 0;
+setInterval(() => { tick++; const t = performance.now() / 1000;
+  for (const r of readouts) r.el.textContent = { timerStatus:((t / 10) % 1) < .95 ? "running" : "done", points:String(120 + tick % 400), bodies:String(1 + (Math.sin(t * .2) > .3)), midi:"C4 · 96" }[r.src] ?? "";
+}, 250);
+
+renderLive(); requestAnimationFrame(loop);
+// #build/<target>/<component>/<parameter>, #notes, #hub, #edit: open a page directly (handy for links and previews)
+(function fromHash() {
+  const [page, tg, cp, pr] = location.hash.slice(1).split("/");
+  if (page === "edit") return $("#editBtn").click();
+  if (page === "build") draft = { target:tg, comp:cp, par:pr };
+  if (["build", "notes", "hub"].includes(page)) go(page);
+})();
+</script>
+</body>
+</html>
