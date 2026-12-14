@@ -16,6 +16,9 @@
 //   GET  /state?target=lab2-td              latest reported state for a target
 //   GET  /notes                             unmatched speech, newest last
 //   GET  /ws?target=lab2-td&key=...         TD/Max connects here (WebSocket upgrade)
+//   GET  /ws?role=page&key=...              a control page connects here: it sends
+//        {type:"command",target,address,args} and gets every "state" and "values"
+//        message the targets send, passed straight through (values are not stored)
 // Browser calls (control page in /docs) are allowed via CORS; the token still applies.
 
 export class Hub {
@@ -38,7 +41,7 @@ export class Hub {
     const names = new Set();
     for (const ws of this.state.getWebSockets()) {
       const tag = this.state.getTags(ws)[0];
-      if (tag) names.add(tag);
+      if (tag && tag !== PAGE) names.add(tag);
     }
     return [...names];
   }
@@ -165,10 +168,15 @@ export class Hub {
     if (!this.authorized(request, url)) {
       return json({ ok: false, error: "bad key", msg: "The hub token is wrong." }, 401);
     }
-    const target = url.searchParams.get("target");
-    if (!target) return json({ ok: false, error: "missing target" }, 400);
-
     const pair = new WebSocketPair();
+    if (url.searchParams.get("role") === "page") {
+      const [client, server] = Object.values(pair);
+      this.state.acceptWebSocket(server, [PAGE]); // many pages may watch at once
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    const target = url.searchParams.get("target");
+    if (!target || target === PAGE) return json({ ok: false, error: "missing target" }, 400);
+
     const [client, server] = Object.values(pair);
 
     // TD reconnects by itself after sleep, a network change or a restart.
@@ -189,10 +197,22 @@ export class Hub {
     const target = tags[0];
     try {
       const data = JSON.parse(message);
+      if (target === PAGE) {
+        // A control page moving a control: straight to the target, nothing stored.
+        if (data.type === "command" && data.target && data.target !== PAGE && data.address) {
+          const sent = this.sendTo(data.target, { type: "command", address: data.address, args: data.args || [], live: 1 });
+          if (!sent) ws.send(JSON.stringify({ type: "offline", target: data.target }));
+        }
+        return;
+      }
       if (data.type === "state") {
+        const at = new Date().toISOString();
         const states = (await this.state.storage.get("states")) || {};
-        states[target] = { ...data.state, at: new Date().toISOString() };
+        states[target] = { ...data.state, at };
         await this.state.storage.put("states", states);
+        this.toPages({ type: "state", target, state: states[target] });
+      } else if (data.type === "values") {
+        this.toPages({ type: "values", target, values: data.values || {} });
       }
     } catch (_) {
       // ignore malformed messages
@@ -207,6 +227,13 @@ export class Hub {
     try { ws.close(1011, "error"); } catch (_) {}
   }
 
+  toPages(payload) {
+    const text = JSON.stringify(payload);
+    for (const ws of this.state.getWebSockets(PAGE)) {
+      try { ws.send(text); } catch (_) {}
+    }
+  }
+
   sendTo(target, payload) {
     const ws = this.socketFor(target);
     if (!ws) return false;
@@ -218,6 +245,9 @@ export class Hub {
     }
   }
 }
+
+// Tag for control-page sockets; never a target name.
+const PAGE = "~page";
 
 // "/timer1/start" -> "timer1 start", easier for Siri to read aloud.
 function spoken(address) {

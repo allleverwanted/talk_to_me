@@ -367,11 +367,33 @@ function clock(iso) {
 
 // ---------------- sending ----------------
 const editing = () => document.body.classList.contains("edit-on");
-// While dragging: one request in flight per address, the newest value goes next, so TD gets values in order and ends on the last one
+// Live line to the hub: drags go out over it about 30 times a second, TD's values come back the moment they change
+let pageWs = null, wsRetry = 0;
+const liveOpen = () => !!pageWs && pageWs.readyState === 1;
+function openLive() {
+  if (!token || (pageWs && pageWs.readyState <= 1)) return;
+  const ws = pageWs = new WebSocket(hub.replace(/^http/, "ws").replace(/\/+$/, "") + "/ws?role=page&key=" + encodeURIComponent(token));
+  ws.onopen = () => { wsRetry = 0; };
+  ws.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.type === "values" && m.target) { const st = states[m.target] || (states[m.target] = {}); st.values = Object.assign({}, st.values, m.values); tdSync(); }
+    else if (m.type === "state" && m.target) { states[m.target] = m.state; refreshViews(true); }
+  };
+  ws.onclose = () => { if (pageWs !== ws) return; pageWs = null; if (token) setTimeout(openLive, Math.min(10000, 1000 * 2 ** wsRetry++)); };
+}
+function closeLive() { const ws = pageWs; pageWs = null; if (ws) ws.close(); }
+// While dragging: over the live line at most every 33 ms; without it one request in flight at a time.
+// Either way the newest value goes next, so TD gets values in order and ends on the last one.
 const streams = {};
 function sendLatest(target, addr, args, rowEl) {
   const k = target + " " + addr, s = streams[k] || (streams[k] = {});
   s.next = args;
+  if (liveOpen()) {
+    if (s.timer) return;
+    const flush = () => { s.timer = null; if (!s.next || !liveOpen()) return;
+      pageWs.send(JSON.stringify({ type:"command", target, address:addr, args:s.next })); s.last = s.next; s.next = null; s.timer = setTimeout(flush, 33); };
+    return flush();
+  }
   if (s.busy) return;
   (async () => {
     s.busy = true;
@@ -463,7 +485,7 @@ function tdSync() {
   for (const b of tdBinds) {
     const v = tdValue(b.target, b.addr);
     if (v === undefined || !b.row._sync) continue;
-    if (b.ctl && b.ctl.touched && t - b.ctl.touched < 4000) continue;   // the hand on the control wins
+    if (b.ctl && b.ctl.touched && t - b.ctl.touched < (liveOpen() ? 1200 : 4000)) continue;   // the hand on the control wins
     b.row._sync(v);
   }
 }
@@ -568,7 +590,8 @@ function renderCtl(ctl, onDel) {
         sendLatest(target, addr, [out()], row); };
       tr.addEventListener("pointerdown", (e) => { if (editing()) return; tr.setPointerCapture(e.pointerId); box = tr.getBoundingClientRect(); set(e); });
       tr.addEventListener("pointermove", (e) => { if (tr.hasPointerCapture(e.pointerId)) set(e); });
-      const end = (e) => { if (!tr.hasPointerCapture(e.pointerId)) return; tr.releasePointerCapture(e.pointerId); set(e); saveLayout(); setTimeout(loadTargets, 600); };
+      const end = (e) => { if (!tr.hasPointerCapture(e.pointerId)) return; tr.releasePointerCapture(e.pointerId); set(e); saveLayout();
+        if (liveOpen()) { addLog("out", `→ ${target} ${JSON.stringify({ address:addr, args:[out()] })} · live`); ack(row, "live"); } else setTimeout(loadTargets, 600); };
       tr.addEventListener("pointerup", end);
       tr.addEventListener("pointercancel", () => { saveLayout(); setTimeout(loadTargets, 600); });
       tr.addEventListener("dblclick", () => { if (editing()) return; ctl.touched = performance.now(); ctl.v = ctl.def; show(); saveLayout(); sendLatest(target, addr, [out()], row); });
@@ -848,7 +871,7 @@ function refreshViews(stateOnly) {
 }
 
 // ---------------- setup ----------------
-function authFailed(msg) { hubStatus(false, "token wrong"); toast(msg); showSetup(); }
+function authFailed(msg) { closeLive(); hubStatus(false, "token wrong"); toast(msg); showSetup(); }
 function showSetup() {
   clearInterval(poll); document.body.classList.add("no-token");
   $$("[data-view]").forEach((s) => (s.hidden = s.dataset.view !== "setup"));
@@ -858,7 +881,7 @@ let poll;
 function start() {
   document.body.classList.remove("no-token");
   go(location.hash.slice(1).split("/")[0] || "live");
-  loadTargets(); loadCommands(); loadNotes();
+  loadTargets(); loadCommands(); loadNotes(); openLive();
   clearInterval(poll); poll = setInterval(() => { if (!document.hidden) loadTargets(); }, 3000);
   clearInterval(ticker); ticker = setInterval(() => { if (!document.hidden) tdSync(); }, 250);
 }
@@ -868,8 +891,8 @@ $("#saveSetup").onclick = () => {
   if (!token) return toast("Paste the hub token first.");
   raw.set("ttm.hub", hub); raw.set("ttm.token", token); $("#token").value = ""; start();
 };
-$("#forget").onclick = () => { raw.del("ttm.token"); token = ""; hubStatus(false, "not set up"); showSetup(); };
-document.addEventListener("visibilitychange", () => { if (!document.hidden && token) { loadTargets(); loadCommands(); loadNotes(); } });
+$("#forget").onclick = () => { closeLive(); raw.del("ttm.token"); token = ""; hubStatus(false, "not set up"); showSetup(); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && token) { loadTargets(); loadCommands(); loadNotes(); openLive(); } });
 
 // ---------------- toolbar ----------------
 const currentPage = () => ($$("[data-view]").find((s) => !s.hidden) || {}).dataset?.view;
