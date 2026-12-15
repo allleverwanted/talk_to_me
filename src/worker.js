@@ -22,7 +22,7 @@
 // Routes (all need header "X-Key: <the room's key>" or ?key=):
 //   GET  /ping                              health check
 //   POST /command  {target,address,args}    send a command to a target now
-//   POST /say      {text}                   match text against saved phrases (no AI yet)
+//   POST /say      {text}                   a saved phrase, else "<verb> [<component>]" (see voiceCommand), else a note
 //   GET  /commands                          list saved commands
 //   POST /commands {phrase,target,address,args}   save/update a command
 //   DELETE /commands {phrase}               remove a command
@@ -167,6 +167,18 @@ export class Hub {
           : `I know ${hit.phrase}, but ${hit.target} is not connected right now.`;
         return json({ ok: true, matched: true, msg, sent, target: hit.target, address: hit.address });
       }
+      // No saved phrase: a verb, optionally with a component name ("stop lfo", "play media sequencer").
+      const states = (await this.state.storage.get("states")) || {};
+      const live = {};
+      for (const t of this.connectedTargets()) if (states[t]) live[t] = states[t];
+      const voice = voiceCommand(normalized, live);
+      if (voice.hit) {
+        const h = voice.hit;
+        const sent = this.sendTo(h.target, { type: "command", address: h.address, args: h.args });
+        const msg = sent ? `Done. ${h.say}.` : `${h.target} is not connected right now.`;
+        return json({ ok: true, matched: true, msg, sent, target: h.target, address: h.address, args: h.args });
+      }
+      if (voice.ask) return json({ ok: true, matched: false, msg: voice.ask });
       // No AI yet (Phase 6) — fall back to a note.
       const notes = (await this.state.storage.get("notes")) || [];
       notes.push({ text, at: new Date().toISOString() });
@@ -564,6 +576,81 @@ async function readBody(request) {
   } catch (_) {
     return { text: raw };
   }
+}
+
+// Voice without saved phrases: "<verb> [<component>]".
+// A verb finds, in each reachable COMP, the parameter it means: play / stop set a toggle named
+// Play or Playing to 1 / 0 (stop presses a Stop pulse first, if there is one); any other verb
+// presses the pulse with that name or label ("start", "next", "save cue"), or flips that toggle.
+// The component is its name with spaces for underscores ("media sequencer"), or any of its words
+// ("lfo", "ramp"). Without a component: start, stop and reset go to a COMP named timer; otherwise
+// the verb must fit exactly one COMP (a COMP whose name is the verb wins), or the answer asks which one.
+const VERB_PARS = {
+  play: [["toggle", "play", 1], ["toggle", "playing", 1], ["pulse", "play"]],
+  stop: [["pulse", "stop"], ["toggle", "play", 0], ["toggle", "playing", 0]],
+  reset: [["pulse", "reset"], ["pulse", "initialize"]],
+  previous: [["pulse", "prev"], ["pulse", "previous"]],
+};
+const TIMER_VERBS = ["start", "stop", "reset"];
+
+function words(s) {
+  return normalize(String(s || "").replace(/_/g, " ")).split(" ").filter(Boolean);
+}
+
+// The command one verb means on one COMP: {address, args} or null.
+function verbOn(verb, addr, comp) {
+  const pars = (comp.pars || []).filter((p) => !p.ro);
+  const kind = (p) => (p.s === "pulse" ? "pulse" : p.s === "toggle" ? "toggle" : "");
+  const named = (p, n) => p.n === n || normalize(p.l || "") === n;
+  for (const [k, n, v] of VERB_PARS[verb] || []) {
+    const p = pars.find((q) => kind(q) === k && named(q, n));
+    if (p) return { address: `/${addr}/${p.n}`, args: k === "toggle" ? [v] : [] };
+  }
+  const p = pars.find((q) => kind(q) && named(q, verb));
+  return p ? { address: `/${addr}/${p.n}`, args: [] } : null;
+}
+
+function compFits(spec, addr, comp) {
+  const all = new Set([...words(comp.name), ...words(addr)]);
+  return spec.length > 0 && spec.every((w) => all.has(w));
+}
+
+// {hit:{target,address,args,say}} | {ask:"..."} | {}
+function voiceCommand(text, statesByTarget) {
+  const said = words(text);
+  if (!said.length) return {};
+  const comps = [];
+  for (const [target, s] of Object.entries(statesByTarget || {}))
+    for (const [addr, comp] of Object.entries((s && s.comps) || {})) comps.push({ target, addr, comp });
+  // Longest verb first, so "save cue" beats "save"; the words after the verb name the component.
+  for (let n = said.length; n >= 1; n--) {
+    const verb = said.slice(0, n).join(" ");
+    const spec = said.slice(n);
+    let found = comps
+      .filter((c) => !spec.length || compFits(spec, c.addr, c.comp))
+      .map((c) => ({ ...c, cmd: verbOn(verb, c.addr, c.comp) }))
+      .filter((c) => c.cmd);
+    if (!found.length) continue;
+    if (!spec.length && found.length > 1 && TIMER_VERBS.includes(verb)) {
+      const timers = found.filter((c) => c.comp.name === "timer" || c.addr === "timer");
+      if (timers.length) found = timers;
+    }
+    if (found.length > 1) {
+      const own = found.filter((c) => words(c.comp.name || c.addr).join(" ") === verb);
+      if (own.length === 1) found = own;      // "blackout" is the blackout COMP's own word
+    }
+    if (found.length > 1) {
+      const names = [...new Set(found.map((c) => words(c.comp.name || c.addr).join(" ")))];
+      const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}` : names[0];
+      return { ask: `${verb.charAt(0).toUpperCase() + verb.slice(1)} what? Say ${verb} ${list}.` };
+    }
+    const c = found[0];
+    const where = Object.keys(statesByTarget).length > 1 ? ` on ${c.target}` : "";
+    const name = words(c.comp.name || c.addr).join(" ");
+    const say = `${verb}${name === verb ? "" : ", " + name}${where}`;
+    return { hit: { target: c.target, address: c.cmd.address, args: c.cmd.args, say: say.charAt(0).toUpperCase() + say.slice(1) } };
+  }
+  return {};
 }
 
 function normalize(text) {

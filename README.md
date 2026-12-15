@@ -33,6 +33,20 @@ curl -s -X POST "$HUB/say" -H "X-Key: $KEY" -H 'Content-Type: application/json' 
   -d '{"text":"start"}'
 ```
 
+## Speaking without saved phrases
+
+`/say` first looks for a saved phrase. If there is none, it reads `<verb> [<component>]`
+against what the connected targets last reported:
+
+- `play` / `stop` set a toggle named Play or Playing to 1 / 0 (`stop` presses a Stop pulse first
+  if the COMP has one); any other verb presses the pulse, or flips the toggle, with that name or
+  label (`next`, `save cue`, `go to done`, `loop folder`). `reset` also finds Initialize.
+- The component is its name with spaces (`media sequencer`) or any word of it (`lfo`, `ramp`).
+- Without a component: `start`, `stop` and `reset` go to the COMP named `timer`; any other verb
+  works when only one COMP has it (or one COMP is called that, like `blackout`), otherwise the
+  answer asks which one ("Play what? Say play lfo ramp or media sequencer.").
+- Anything that is not a verb becomes a note, as before.
+
 A target (TD/Max) connects to `wss://talk-to-me.<account>.workers.dev/ws?target=lab2-td&key=<HUB_TOKEN>`
 and listens for `{"type":"command","address":...,"args":...,"kind"?,"live"?}`,
 `{"type":"create",...}` (make a parameter) and `{"type":"describe","comp":...}` messages.
