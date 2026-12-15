@@ -32,7 +32,7 @@
 //   POST /create {target,comp,name,label,kind,min,max,def,opts,link}   ask TD to make a parameter
 //   POST /describe {target,comp}            ask TD what is inside a COMP (answer goes to pages)
 //   GET  /ws?role=page&key=...              a control page connects here: it sends
-//        {type:"command"|"create"|"describe", target, ...} and gets every "state",
+//        {type:"command"|"create"|"describe"|"remove", target, ...} and gets every "state",
 //        "values", "inner" and "result" message the targets send (only state is stored)
 // Browser calls (control page in /docs) are allowed via CORS; the token still applies.
 
@@ -131,9 +131,9 @@ export class Hub {
 
     // Ask a target to make a parameter (create) or to list what is inside a COMP (describe).
     // TD answers on its socket with "result" / "inner", which go to the open pages.
-    if ((url.pathname === "/create" || url.pathname === "/describe") && request.method === "POST") {
+    if ((url.pathname === "/create" || url.pathname === "/describe" || url.pathname === "/remove") && request.method === "POST") {
       const body = await readBody(request);
-      const payload = url.pathname === "/create" ? createFor(body) : describeFor(body);
+      const payload = url.pathname === "/create" ? createFor(body) : url.pathname === "/remove" ? removeFor(body) : describeFor(body);
       if (!body.target || !payload) return json({ ok: false, error: "need target and comp (create: name, kind)" }, 400);
       const sent = this.sendTo(body.target, payload);
       return json({ ok: sent, msg: sent ? `Asked ${body.target}.` : `${body.target} is not connected right now.` });
@@ -417,6 +417,7 @@ export class Hub {
           data.type === "command" && data.address ? commandFor(data, true)
           : data.type === "create" ? createFor(data)
           : data.type === "describe" ? describeFor(data)
+          : data.type === "remove" ? removeFor(data)
           : null;
         if (!payload) return;
         if (!this.sendTo(data.target, payload)) ws.send(JSON.stringify({ type: "offline", target: data.target }));
@@ -511,6 +512,11 @@ function createFor(d) {
   if (Array.isArray(d.opts)) out.opts = d.opts.map(String);
   if (d.link) out.link = String(d.link);
   return out;
+}
+
+// Remove a parameter the page made earlier; TD refuses anything it did not make from the page.
+function removeFor(d) {
+  return d.comp && d.name ? { type: "remove", comp: String(d.comp), name: String(d.name) } : null;
 }
 
 function describeFor(d) {

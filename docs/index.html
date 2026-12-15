@@ -224,6 +224,7 @@ details.fold > summary:hover::before { color:var(--ink); }
 /* a parameter TD made from this page and nobody has wired up yet: red, black text, until it is linked in TD */
 /* a parameter made from this page: its name is marked like a highlighter, red while nothing in TD uses it,
    blue once something does (a bind inside the COMP, or an expression anywhere reading it) */
+.ctl.off { opacity:.35; }
 .ctl.unlinked .lab, .word.unlinked { background:var(--bad); color:#000; padding:1px 4px; }
 .ctl.ref .lab, .word.ref { background:var(--ctl); color:var(--bg); padding:1px 4px; }
 .ctl:is(.unlinked,.ref) .lab { flex:0 1 auto; margin-right:auto; }
@@ -319,7 +320,7 @@ th { color:var(--mute); font-size:12px; }
   padding:10px 14px; font-size:14px; opacity:0; transition:opacity .18s ease-out; pointer-events:none; max-width:92vw; }
 #toast.show { opacity:1; }
 #tip { position:fixed; z-index:210; max-width:320px; padding:6px 8px; font-size:12px; line-height:1.4; border:1px solid var(--line);
-  background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); opacity:0; pointer-events:none; transition:opacity .12s ease-out; }
+  background:color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); opacity:0; pointer-events:none; transition:opacity .12s ease-out; }
 #tip.show { opacity:1; }
 @media (pointer:coarse) { .toolbar::before, .menu-panel, #toast { -webkit-backdrop-filter:none; backdrop-filter:none; } .toolbar::before, .menu-panel, #toast { background:var(--bg); } }
 /* no scroll bars anywhere (scrolling still works: wheel, touch, keys) */
@@ -390,7 +391,7 @@ body::after { content:""; position:fixed; left:0; right:0; bottom:0; height:calc
   <section data-view="notes" hidden>
     <div class="two">
       <div>
-        <details class="fold sec" open><summary>Say something</summary>
+        <details class="fold sec" open><summary title="Type or speak a phrase: a saved phrase runs its command, “status” reports, anything else becomes a note.">Say something</summary>
           <form id="sayForm" style="display:flex;gap:20px;align-items:flex-end">
             <input id="sayText" style="flex:1" placeholder="e.g. start, or status" autocomplete="off">
             <button class="act">Send</button>
@@ -398,15 +399,15 @@ body::after { content:""; position:fixed; left:0; right:0; bottom:0; height:calc
           </form>
           <p class="page-note" style="margin-top:10px">A saved phrase runs its command, “status” reports every target, anything else becomes a note. The same works by voice.</p>
         </details>
-        <details class="fold sec" open><summary>Phrases</summary><div class="list" id="phrases"></div></details>
+        <details class="fold sec" open><summary title="Phrases saved on the hub: every device and voice can run them.">Phrases</summary><div class="list" id="phrases"></div></details>
       </div>
-      <details class="fold sec" open><summary>Notes</summary><div class="list" id="notes"></div></details>
+      <details class="fold sec" open><summary title="Anything said or typed that was not a phrase, kept on the hub.">Notes</summary><div class="list" id="notes"></div></details>
     </div>
   </section>
 
   <!-- ================= HUB ================= -->
   <section data-view="hub" hidden>
-    <details class="fold sec" open id="mapSec"><summary>Map</summary>
+    <details class="fold sec" open id="mapSec"><summary title="Rooms, the computers in them, and which key goes where.">Map</summary>
       <div class="map" id="map"></div>
       <div class="map-keys">
         <div><b>Room</b> where you work. Only what is inside one room sees each other. The lab is the shared room; a student room stands apart.</div>
@@ -414,24 +415,24 @@ body::after { content:""; position:fixed; left:0; right:0; bottom:0; height:calc
         <div><b>Key</b> who may come in. A browser keeps its key itself. TD reads it from a file beside the .toe: <span class="mono">.talk_to_me_key</span> for the lab, <span class="mono">.talk_to_me_key.&lt;room&gt;</span> for a room.</div>
       </div>
     </details>
-    <details class="fold sec" open><summary>Targets</summary>
+    <details class="fold sec" open><summary title="Every TD computer the hub knows in this room, and what it last ran.">Targets</summary>
       <table><thead><tr><th>Target</th><th>Connection</th><th>Components</th><th>Last ran</th><th>When</th></tr></thead><tbody id="hubTable"></tbody></table>
     </details>
-    <details class="fold sec" open id="keysSec" hidden><summary id="keysTitle">Keys</summary>
+    <details class="fold sec" open id="keysSec" hidden><summary title="Who may come in: one key per person or device." id="keysTitle">Keys</summary>
       <p class="page-note" id="keysNote"></p>
       <div class="list" id="keysList"></div>
       <form class="rooms-form" id="keyForm" hidden><input id="keyNew" placeholder="Who or which device, e.g. Anna's phone" autocomplete="off" spellcheck="false" maxlength="40"><button class="act main">Make key</button></form>
       <div class="room-new" id="keyMade"></div>
     </details>
-    <details class="fold sec" open id="roomsSec" hidden><summary>Rooms</summary>
+    <details class="fold sec" open id="roomsSec" hidden><summary title="Separate spaces next to the lab, each with its own key.">Rooms</summary>
       <p class="page-note" id="roomsNote"></p>
       <div class="list" id="roomsList"></div>
       <form class="rooms-form" id="roomForm"><input id="roomNew" placeholder="New room, e.g. anna-ben" autocomplete="off" spellcheck="false"><button class="act main">Make room</button></form>
       <div class="room-new" id="roomMade"></div>
     </details>
     <div class="two">
-      <details class="fold sec" open><summary>Messages</summary><div class="log mono" id="log"></div></details>
-      <details class="fold sec" open><summary>This device</summary>
+      <details class="fold sec" open><summary title="What this page sent and what came back, newest first.">Messages</summary><div class="log mono" id="log"></div></details>
+      <details class="fold sec" open><summary title="What this browser keeps for itself.">This device</summary>
         <div class="list">
           <div><time>Hub</time><span id="hubShown"></span></div>
           <div><time>Room</time><span id="roomShown"></span></div>
@@ -449,6 +450,18 @@ body::after { content:""; position:fixed; left:0; right:0; bottom:0; height:calc
 const DEFAULT_HUB = "https://talk-to-me.alllleverwanted.workers.dev";
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const GROUP_TIPS = {
+  plain:"Components without a family colour.",
+  sensing:"Sensing: who and what is where in the room (Kinect, trackers).",
+  spatial:"Spatial logic: paths, objects and positions in the room.",
+  calc:"Calculations: positions turned into directions, distances and picture coordinates.",
+  "360":"360 video coming in.",
+  video:"Video output: walls, floor and projectors.",
+  sound:"Sound: spatial audio out.",
+  audio:"Live performance: running the show live: timer, cues, fades, blackout, panic.",
+  sim:"Simulator: try the room without being in it.",
+  hw:"Hardware and software: links to devices and other programs.",
+};
 const GROUPS = { plain:"Other", sensing:"Sensing", spatial:"Spatial logic", calc:"Calculations", "360":"360 video", video:"Video output", sound:"Sound", audio:"Live performance", sim:"Simulator", hw:"Hardware & software" };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
@@ -697,7 +710,10 @@ function tdControls(target, id, spec, body) {
     const row = ctlRow(); const ws = document.createElement("div"); ws.className = "words";
     pulses.forEach((p) => { const b = document.createElement("button"); b.className = "word" + (p.unlinked ? " unlinked" : p.ref ? " ref" : ""); b.textContent = p.l;
       b.title = p.unlinked ? "Made from this page; nothing in TD uses it yet" : p.ref ? "Used by " + p.ref : p.h || base + p.n;
-      b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target, base + p.n, [], row, b, false, "button"); }; ws.appendChild(b); });
+      b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target, base + p.n, [], row, b, false, "button"); };
+      if (p.made) { const w = document.createElement("span"); w.className = "wordwrap"; const x = document.createElement("button"); x.className = "pin"; x.textContent = "×";
+        x.title = "Remove this parameter from " + id + " in TD"; x.onclick = () => removeInTD(target, id, p); w.append(b, x); ws.appendChild(w); }
+      else ws.appendChild(b); });
     row.appendChild(ws); row.dataset.search = pulses.map((p) => p.l + " " + base + p.n).join(" "); body.appendChild(row);
   }
   // the house About page (build number, date, TD build) is one quiet line at the bottom, not three rows
@@ -725,7 +741,8 @@ function tdControls(target, id, spec, body) {
     else if (p.s === "menu" || p.s === "strmenu") ctl = { k:"menu", target, addr, label:p.l, opts:p.opts || [], labels:p.labels, v:Math.max(0, (p.opts || []).indexOf(String(v0))), help:p.h };
     else if (p.s === "str") ctl = { k:"text", target, addr, label:p.l, v:v0 == null ? "" : String(v0), help:p.h };
     else return;
-    if (ctl) row = renderCtl(ctl);
+    if (ctl) row = renderCtl(ctl, p.made ? () => removeInTD(target, id, p) : null);
+    if (p.off) { row.classList.add("off"); row.title = (p.h ? p.h + " · " : "") + "Does not apply with the current choice above."; }
     if (p.unlinked) { row.classList.add("unlinked"); row.title = "Made from this page; nothing in TD uses it yet"; }
     else if (p.ref) { row.classList.add("ref"); row.title = "Made from this page; used by " + p.ref; }
     tdBinds.push({ target, addr, row, ctl });
@@ -735,6 +752,11 @@ function tdControls(target, id, spec, body) {
 
 // ---------------- controls ----------------
 function ctlRow(cls) { const d = document.createElement("div"); d.className = "ctl " + (cls || ""); return d; }
+// A parameter the page made can go again: TD removes it (only ones it made from the page)
+function removeInTD(target, comp, p) {
+  if (!confirm(`Remove ${p.l} from ${comp} in TD? The parameter is deleted there${p.link ? ", its link inside " + comp + " stays as it was" : ""}${p.ref ? "; " + p.ref + " reads it and will show an error" : ""}.`)) return;
+  askTD({ type:"remove", target, comp, name:p.n });
+}
 function delBtn(onDel) { const b = document.createElement("button"); b.className = "del"; b.textContent = "×"; b.title = "Remove"; b.onclick = onDel; return b; }
 
 function phraseWord(c, row) {
@@ -852,13 +874,13 @@ function renderLive() {
     const cats = {};
     t.comps.forEach((c) => { const g = groupOf(t.name, c.id); (cats[g] = cats[g] || []).push(c); });
     Object.keys(GROUPS).filter((g) => cats[g]).forEach((g) => {
-    const cat = foldEl(`g:${t.name}:${g}`, "cat", `<span class="sw"></span><span>${esc(GROUPS[g])}</span><span class="n">${cats[g].length}</span>`);
+    const cat = foldEl(`g:${t.name}:${g}`, "cat", `<span class="sw"></span><span title="${esc(GROUP_TIPS[g] || "")}">${esc(GROUPS[g])}</span><span class="n">${cats[g].length}</span>`);
     cat.style.setProperty("--g", `var(--g-${g})`); cat.dataset.group = g;
     const cols = document.createElement("div"); cols.className = "cols";
     cats[g].forEach((c) => {
       const box = document.createElement("div"); box.className = "comp"; box.style.setProperty("--g", `var(--g-${g})`); box.dataset.id = c.id; box.dataset.group = g;
       const title = c.td ? c.td.name : c.id || "(no component)";
-      const f = foldEl(`c:${t.name}:${c.id}`, "", `<span class="handle" title="Drag to move">⋮⋮</span><span class="t">${esc(title)}</span><span class="addr">/${esc(c.id)}</span>`);
+      const f = foldEl(`c:${t.name}:${c.id}`, "", `<span class="handle" title="Drag to move">⋮⋮</span><span class="t" title="${esc(((c.td || {}).d ? c.td.d + " · " : "") + "/" + c.id + " on " + t.name)}">${esc(title)}</span><span class="addr">/${esc(c.id)}</span>`);
       const body = document.createElement("div"); body.className = "body";
       // group colour (edit mode)
       const gs = document.createElement("label"); gs.className = "groupset edit-only";
@@ -947,10 +969,11 @@ function draftCtl() {
   return { k:"button", target:draft.target, addr, label, args:parseValue(draft.value) };
 }
 const typed = {};
+const STEP_TIPS = {Target:"Which TD computer: the Target name of its talk_to_me.", Component:"Which component on it: its Talk to me Address.", Parameter:"Which setting of that component; a new name makes a new one in TD.", Control:"How it looks here: button, switch, slider or list.", "Try and place":"Try it for real, then add it to Live.", "Create in TD":"TD makes the parameter, linked to something inside or empty for now."};
 function renderFlow() {
   const f = $("#flow"); f.innerHTML = "";
   const step = (n, title, done, cur, inner, chosen) => { const s = document.createElement("div"); s.className = "step" + (cur ? " is-current" : "") + (!done && !cur ? " locked" : "");
-    s.innerHTML = `<h3><b>${n}</b> · ${title}${chosen ? `<span class="chosen">${esc(chosen)}</span>` : ""}</h3>`; s.appendChild(inner); f.appendChild(s); };
+    s.innerHTML = `<h3 title="${esc(STEP_TIPS[title] || "")}"><b>${n}</b> · ${title}${chosen ? `<span class="chosen">${esc(chosen)}</span>` : ""}</h3>`; s.appendChild(inner); f.appendChild(s); };
   const pick = (items, sel, on) => { const p = document.createElement("div"); p.className = "pick";
     items.forEach((it) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = it.html; b.classList.toggle("on", it.key === sel); b.onclick = () => on(it.key); p.appendChild(b); }); return p; };
   // a typed name is kept while you work and used when you press Use, Enter, or leave the field
@@ -1218,6 +1241,19 @@ document.addEventListener("mouseover", (e) => { const i = e.target.closest && e.
   if (i) showTip(i); else if (!(document.activeElement && document.activeElement.matches && document.activeElement.matches("input[placeholder]"))) hideTip(); });
 document.addEventListener("focusin", (e) => { if (e.target.matches("input[placeholder], textarea[placeholder]")) showTip(e.target); });
 document.addEventListener("focusout", hideTip);
+// Nodes and controls: their title (help text from TD, addresses, descriptions) shows in the same pop-up
+let tipT = null, tipEl = null;
+document.addEventListener("mouseover", (e) => {
+  const el = e.target.closest && e.target.closest("[title], [data-tip]");
+  if (!el || el.matches("input, textarea")) return;
+  if (el.title) { el.dataset.tip = el.title; el.removeAttribute("title"); }
+  if (el === tipEl) return;
+  tipEl = el; clearTimeout(tipT);
+  tipT = setTimeout(() => { if (tipEl !== el) return; tip.textContent = el.dataset.tip; tip.classList.add("show");
+    const r = el.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(r.left, innerWidth - 328)) + "px";
+    tip.style.top = (r.bottom + 4 + 60 > innerHeight ? r.top - tip.offsetHeight - 4 : r.bottom + 4) + "px"; }, 350);
+});
+document.addEventListener("mouseout", (e) => { if (tipEl && !tipEl.contains(e.relatedTarget)) { tipEl = null; clearTimeout(tipT); if (!document.activeElement.matches("input[placeholder]")) hideTip(); } });
 document.addEventListener("scroll", hideTip, true);
 
 // ---------------- loading from the hub ----------------
