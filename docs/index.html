@@ -101,6 +101,8 @@ main .sec .page-note { margin-left:0; margin-right:0; }
 .page-note { color:var(--mute); font-size:14px; margin:0 0 20px; max-width:70ch; }
 .edit-banner { display:none; margin:0 0 20px; padding:8px 0; border-top:1px solid var(--g-hw); border-bottom:1px solid var(--g-hw); color:var(--g-hw); font-size:14px; }
 .edit-on .edit-banner { display:block; }
+.edit-banner p { margin:0 0 4px; }
+.edit-banner .act { color:var(--ink); }
 .empty { color:var(--mute); padding:10px 0; display:block; }
 
 /* collapsible headings, markdown style: a caret in the margin, click the title */
@@ -220,12 +222,11 @@ details.fold > summary:hover::before { color:var(--ink); }
 /* readouts from TD: grey, never blue; a bar for values from 0 to 1 */
 .readout .val { color:var(--ink); }
 /* a parameter TD made from this page and nobody has wired up yet: red, black text, until it is linked in TD */
-.ctl.unlinked { background:var(--bad); color:#000; padding:0 14px; border-bottom-color:#000; }
-.ctl.unlinked :is(.lab,.val,.word,.tog,.menu-w button,.ack) { color:#000; }
-.ctl.unlinked .track::before { background:rgba(0,0,0,.45); }
-.ctl.unlinked .track :is(.fill,.knob) { background:#000; }
-.ctl.unlinked .tog .dot { border-color:#000; }
-.ctl.unlinked .tog.on .dot { background:#000; }
+/* a parameter made from this page: its name is marked like a highlighter, red while nothing in TD uses it,
+   blue once something does (a bind inside the COMP, or an expression anywhere reading it) */
+.ctl.unlinked .lab, .word.unlinked { background:var(--bad); color:#000; padding:1px 4px; }
+.ctl.ref .lab, .word.ref { background:var(--ctl); color:var(--bg); padding:1px 4px; }
+.ctl:is(.unlinked,.ref) .lab { flex:0 1 auto; margin-right:auto; }
 .make-note { font-size:14px; margin:0 0 8px; }
 .list-items .li-row { display:flex; align-items:center; gap:8px; }
 .list-items .li-n { width:18px; font-size:12px; color:var(--mute); }
@@ -317,6 +318,9 @@ th { color:var(--mute); font-size:12px; }
   border:1px solid var(--line); background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
   padding:10px 14px; font-size:14px; opacity:0; transition:opacity .18s ease-out; pointer-events:none; max-width:92vw; }
 #toast.show { opacity:1; }
+#tip { position:fixed; z-index:210; max-width:320px; padding:6px 8px; font-size:12px; line-height:1.4; border:1px solid var(--line);
+  background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); opacity:0; pointer-events:none; transition:opacity .12s ease-out; }
+#tip.show { opacity:1; }
 @media (pointer:coarse) { .toolbar::before, .menu-panel, #toast { -webkit-backdrop-filter:none; backdrop-filter:none; } .toolbar::before, .menu-panel, #toast { background:var(--bg); } }
 /* no scroll bars anywhere (scrolling still works: wheel, touch, keys) */
 html, body, .log, .map, .toolbar, .menu-panel { scrollbar-width:none; }
@@ -367,7 +371,8 @@ body::after { content:""; position:fixed; left:0; right:0; bottom:0; height:calc
 
   <!-- ================= LIVE ================= -->
   <section data-view="live" hidden>
-    <p class="edit-banner">Editing: drag a section by ⋮⋮ to move it, pick its group colour, ☆ pins a phrase, × removes a control, “+ control” starts a new one there. Nothing is sent while editing. Click Done to finish.</p>
+    <div class="edit-banner"><p>Editing: drag a section by ⋮⋮ to move it, pick its group colour, ☆ pins a phrase, × removes a control (you are asked first), “+ control” starts a new one there. Nothing is sent while editing. Click Done to finish.</p>
+      <div class="actions"><button class="act" id="resetValues" type="button">Reset values to defaults</button><button class="act" id="resetAdded" type="button">Remove all added controls</button></div></div>
     <details class="fold target" open data-fold-id="pinned" id="pinnedSec">
       <summary class="h1">Pinned <span class="meta">saved phrases, also spoken or typed under Say</span></summary>
       <div class="pinned" id="pinned"></div>
@@ -690,7 +695,8 @@ function tdControls(target, id, spec, body) {
   const pulses = pars.filter((p) => p.s === "pulse");
   if (pulses.length) {
     const row = ctlRow(); const ws = document.createElement("div"); ws.className = "words";
-    pulses.forEach((p) => { const b = document.createElement("button"); b.className = "word"; b.textContent = p.l; b.title = p.h || base + p.n;
+    pulses.forEach((p) => { const b = document.createElement("button"); b.className = "word" + (p.unlinked ? " unlinked" : p.ref ? " ref" : ""); b.textContent = p.l;
+      b.title = p.unlinked ? "Made from this page; nothing in TD uses it yet" : p.ref ? "Used by " + p.ref : p.h || base + p.n;
       b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target, base + p.n, [], row, b, false, "button"); }; ws.appendChild(b); });
     row.appendChild(ws); row.dataset.search = pulses.map((p) => p.l + " " + base + p.n).join(" "); body.appendChild(row);
   }
@@ -720,7 +726,8 @@ function tdControls(target, id, spec, body) {
     else if (p.s === "str") ctl = { k:"text", target, addr, label:p.l, v:v0 == null ? "" : String(v0), help:p.h };
     else return;
     if (ctl) row = renderCtl(ctl);
-    if (p.unlinked) { row.classList.add("unlinked"); row.title = "Made from this page, not linked to anything in TD yet"; }
+    if (p.unlinked) { row.classList.add("unlinked"); row.title = "Made from this page; nothing in TD uses it yet"; }
+    else if (p.ref) { row.classList.add("ref"); row.title = "Made from this page; used by " + p.ref; }
     tdBinds.push({ target, addr, row, ctl });
     body.appendChild(row);
   });
@@ -870,6 +877,7 @@ function renderLive() {
       }
       // local controls
       c.ctls.forEach((ctl) => body.appendChild(renderCtl(ctl, () => {
+        if (!confirm(`Remove the control “${ctl.label}” from this device? TD keeps its parameter.`)) return;
         layout.controls.splice(layout.controls.indexOf(ctl), 1); saveLayout(); renderLive(); toast(`Removed “${ctl.label}” from this device.`);
       })));
       const add = document.createElement("button"); add.className = "word edit-only"; add.textContent = "+ control";
@@ -957,14 +965,14 @@ function renderFlow() {
   const M = model();
   const tItems = M.map((x) => ({ key:x.name, html:`<span><span class="ldot ${x.live ? "on" : ""}"></span>${esc(x.name)}</span><span class="t">${x.live ? "live" : "offline"}</span>` }));
   step(1, "Target", !!draft.target, !draft.target, wrap(tItems.length ? pick(tItems, draft.target, (k) => { draft = { target:k }; renderFlow(); }) : null,
-    typeIn("or type a target name, e.g. lab2-td", (v) => { draft = { target:v }; renderFlow(); })), draft.target);
+    typeIn("Target name, e.g. lab2-td", (v) => { draft = { target:v }; renderFlow(); })), draft.target);
   // 2 component
   let s2 = document.createElement("div");
   if (draft.target) {
     const comps = knownComps(draft.target);
     s2 = wrap(comps.length ? pick(comps.map((id) => ({ key:id, html:`<span style="--g:var(--g-${groupOf(draft.target, id)})"><span class="gdot"></span>${esc(id)}</span><span class="t">/${esc(id)}</span>` })),
       draft.comp, (k) => { draft = { target:draft.target, comp:k }; renderFlow(); }) : null,
-      typeIn("or type its Talk to me Address, e.g. timer1", (v) => { draft = { target:draft.target, comp:v.split("/")[0] }; renderFlow(); }));
+      typeIn("Address, e.g. timer1", (v) => { draft = { target:draft.target, comp:v.split("/")[0] }; renderFlow(); }));
   }
   step(2, "Component", !!draft.comp, draft.target && !draft.comp, s2, draft.comp && "/" + draft.comp);
   // 3 parameter
@@ -972,7 +980,7 @@ function renderFlow() {
   if (draft.comp) {
     const pars = knownPars(draft.target, draft.comp);
     s3 = wrap(pars.length ? pick(pars.map((p) => ({ key:p, html:`<span>${esc(p)}</span><span class="t">${inTD(draft.target, draft.comp, p) ? "in TD" : "not in TD"}</span>` })), draft.par, (k) => { draft = { target:draft.target, comp:draft.comp, par:k }; renderFlow(); }) : null,
-      typeIn("or type a parameter name, e.g. active: TD can make it", (v) => { draft = { target:draft.target, comp:draft.comp, par:v.toLowerCase() }; renderFlow(); }));
+      typeIn("New parameter, e.g. active", (v) => { draft = { target:draft.target, comp:draft.comp, par:v.toLowerCase() }; renderFlow(); }));
   }
   step(3, "Parameter", !!draft.par, draft.comp && !draft.par, s3, draft.par);
   // 4 control
@@ -1191,9 +1199,26 @@ function setListening(on) {
 }
 $$(".voice-btn").forEach((b) => { if (!SR) { b.hidden = true; return; } b.onclick = () => setListening(!listening); });
 
-// A field too short for its hint shows the whole hint (or the whole value) when you hover it
-document.addEventListener("mouseover", (e) => { const i = e.target.closest && e.target.closest("input, textarea"); if (!i) return;
-  i.title = i.value ? (i.value.length > 18 ? i.value : "") : (i.placeholder || ""); });
+// A field shows its whole hint in a small pop-up while you hover or type in it; for New control fields
+// the hint also says what happens (HINTS), so a short placeholder is enough
+const HINTS = {
+  "Target name, e.g. lab2-td": "Type the Target name set on a talk_to_me in TD, then Use (or Enter).",
+  "Address, e.g. timer1": "The component's Talk to me Address in TD: empty there means its own name.",
+  "New parameter, e.g. active": "A parameter the component does not have yet: TD makes it for you when you add the control.",
+};
+const tip = document.createElement("div"); tip.id = "tip"; document.body.appendChild(tip);
+function showTip(i) {
+  const text = HINTS[i.placeholder] || (i.value ? (i.scrollWidth > i.clientWidth ? i.value : "") : i.placeholder);
+  if (!text) return hideTip();
+  tip.textContent = text; tip.classList.add("show");
+  const r = i.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(r.left, innerWidth - 328)) + "px"; tip.style.top = r.bottom + 4 + "px";
+}
+function hideTip() { tip.classList.remove("show"); }
+document.addEventListener("mouseover", (e) => { const i = e.target.closest && e.target.closest("input[placeholder], textarea[placeholder]");
+  if (i) showTip(i); else if (!(document.activeElement && document.activeElement.matches && document.activeElement.matches("input[placeholder]"))) hideTip(); });
+document.addEventListener("focusin", (e) => { if (e.target.matches("input[placeholder], textarea[placeholder]")) showTip(e.target); });
+document.addEventListener("focusout", hideTip);
+document.addEventListener("scroll", hideTip, true);
 
 // ---------------- loading from the hub ----------------
 function hubStatus(ok, text) { hubOk = ok; $("#hubState").innerHTML = `<span class="ldot ${ok ? "on" : ""}"></span>${esc(text)}`; }
@@ -1463,10 +1488,28 @@ $$("details.menu").forEach((d) => d.addEventListener("toggle", () => {
 document.addEventListener("click", (e) => { if (!e.target.closest("details.menu")) $$("details.menu").forEach((d) => (d.open = false)); });
 $$("[data-fold]").forEach((b) => (b.onclick = () => {
   const m = b.dataset.fold;
-  $$("[data-view=live] details.fold").forEach((d) => { const isT = d.classList.contains("target"); d.open = m === "open" ? true : m === "close" ? false : isT || d.classList.contains("cat"); });
+  $$(`[data-view=${currentPage()}] details.fold`).forEach((d) => { const isT = d.classList.contains("target"); d.open = m === "open" ? true : m === "close" ? false : isT || d.classList.contains("cat"); });
 }));
 $("#densityBtn").onclick = () => { const on = document.body.classList.toggle("density-compact"); $("#densityBtn").textContent = on ? "Comfortable controls" : "Compact controls"; store.set("compact", on); };
 if (store.get("compact", false)) { document.body.classList.add("density-compact"); $("#densityBtn").textContent = "Comfortable controls"; }
+// Edit mode: back to TD's default for every setting shown, on live targets (asks first)
+$("#resetValues").onclick = async () => {
+  const sends = [];
+  model().filter((t) => t.live).forEach((t) => t.comps.forEach((c) => ((c.td || {}).pars || []).forEach((p) => {
+    if (p.ro || p.s === "pulse" || p.def === undefined || p.link || p.ref) return;
+    sends.push([t.name, `/${c.id}/${p.n}`, p.def, p.s === "toggle" ? "toggle" : p.s === "menu" || p.s === "strmenu" ? "menu" : p.s === "str" ? "text" : "slider"]);
+  })));
+  if (!sends.length) return toast("Nothing to reset: no live target reports defaults.");
+  if (!confirm(`Set ${sends.length} settings back to their defaults in TD? This changes the running show.`)) return;
+  for (const [target, addr, v, kind] of sends) await call("/command", "POST", { target, address:addr, args:[typeof v === "boolean" ? (v ? 1 : 0) : v], kind }).catch(() => {});
+  toast(`${sends.length} settings back to default.`); setTimeout(loadTargets, 400);
+};
+$("#resetAdded").onclick = () => {
+  const n = layout.controls.length;
+  if (!n) return toast("No controls were added on this device.");
+  if (!confirm(`Remove all ${n} controls added on this device? Phrases on the hub and parameters in TD stay.`)) return;
+  layout.controls = []; saveLayout(); renderLive(); toast(`${n} added controls removed.`);
+};
 $("#editBtn").onclick = () => { const on = document.body.classList.toggle("edit-on"); $("#editBtn").textContent = on ? "Done" : "Edit"; if (on && currentPage() !== "live") go("live"); };
 // Day or night: the head script already chose (saved choice, else local time); the button saves a choice
 function setTheme(day, save) { const h = document.documentElement; h.classList.toggle("theme-day", day); h.classList.toggle("theme-night", !day); $("#themeBtn").textContent = day ? "Night" : "Day";
