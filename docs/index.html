@@ -330,6 +330,7 @@ html, body, .log, .map, .toolbar, .menu-panel { scrollbar-width:none; }
 body::after { content:""; position:fixed; left:0; right:0; bottom:0; height:calc(28px + env(safe-area-inset-bottom)); z-index:90;
   pointer-events:none; background:linear-gradient(to bottom, transparent, var(--bg) 85%); opacity:.85; }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+.typein.chosen input { font-weight:700; border-bottom:2px solid var(--ink); }
 </style>
 </head>
 <body class="no-token">
@@ -977,9 +978,11 @@ function renderFlow() {
   const pick = (items, sel, on) => { const p = document.createElement("div"); p.className = "pick";
     items.forEach((it) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = it.html; b.classList.toggle("on", it.key === sel); b.onclick = () => on(it.key); p.appendChild(b); }); return p; };
   // a typed name is kept while you work and used when you press Use, Enter, or leave the field
-  const typeIn = (ph, on) => { const w = document.createElement("form"); w.className = "typein";
-    w.innerHTML = `<input placeholder="${ph}" autocomplete="off" spellcheck="false" value="${esc(typed[ph] || "")}"><button class="act" style="min-height:0;padding:8px 0">Use</button>`;
-    const i = $("input", w), use = () => { const v = clean(i.value); if (v) { typed[ph] = ""; on(v); } };
+  const typeIn = (ph, on, cur, known) => { const w = document.createElement("form");
+    const mine = cur && !(known || []).includes(cur);   // the choice was typed here, not picked from the list
+    w.className = "typein" + (mine && typed[ph] == null ? " chosen" : "");
+    w.innerHTML = `<input placeholder="${ph}" autocomplete="off" spellcheck="false" value="${esc(typed[ph] ?? (mine ? cur : ""))}"><button class="act" style="min-height:0;padding:8px 0">Use</button>`;
+    const i = $("input", w), use = () => { const v = clean(i.value); if (v) { delete typed[ph]; on(v); } };
     i.oninput = () => (typed[ph] = i.value);
     i.onchange = use; w.onsubmit = (e) => { e.preventDefault(); use(); }; return w; };
   const wrap = (...els) => { const d = document.createElement("div"); els.forEach((e) => e && d.appendChild(e)); return d; };
@@ -988,14 +991,14 @@ function renderFlow() {
   const M = model();
   const tItems = M.map((x) => ({ key:x.name, html:`<span><span class="ldot ${x.live ? "on" : ""}"></span>${esc(x.name)}</span><span class="t">${x.live ? "live" : "offline"}</span>` }));
   step(1, "Target", !!draft.target, !draft.target, wrap(tItems.length ? pick(tItems, draft.target, (k) => { draft = { target:k }; renderFlow(); }) : null,
-    typeIn("Target name, e.g. lab2-td", (v) => { draft = { target:v }; renderFlow(); })), draft.target);
+    typeIn("Target name, e.g. lab2-td", (v) => { draft = { target:v }; renderFlow(); }, draft.target, M.map((x) => x.name))), draft.target);
   // 2 component
   let s2 = document.createElement("div");
   if (draft.target) {
     const comps = knownComps(draft.target);
     s2 = wrap(comps.length ? pick(comps.map((id) => ({ key:id, html:`<span style="--g:var(--g-${groupOf(draft.target, id)})"><span class="gdot"></span>${esc(id)}</span><span class="t">/${esc(id)}</span>` })),
       draft.comp, (k) => { draft = { target:draft.target, comp:k }; renderFlow(); }) : null,
-      typeIn("Address, e.g. timer1", (v) => { draft = { target:draft.target, comp:v.split("/")[0] }; renderFlow(); }));
+      typeIn("Address, e.g. timer1", (v) => { draft = { target:draft.target, comp:v.split("/")[0] }; renderFlow(); }, draft.comp, comps));
   }
   step(2, "Component", !!draft.comp, draft.target && !draft.comp, s2, draft.comp && "/" + draft.comp);
   // 3 parameter
@@ -1003,7 +1006,7 @@ function renderFlow() {
   if (draft.comp) {
     const pars = knownPars(draft.target, draft.comp);
     s3 = wrap(pars.length ? pick(pars.map((p) => ({ key:p, html:`<span>${esc(p)}</span><span class="t">${inTD(draft.target, draft.comp, p) ? "in TD" : "not in TD"}</span>` })), draft.par, (k) => { draft = { target:draft.target, comp:draft.comp, par:k }; renderFlow(); }) : null,
-      typeIn("New parameter, e.g. active", (v) => { draft = { target:draft.target, comp:draft.comp, par:v.toLowerCase() }; renderFlow(); }));
+      typeIn("New parameter, e.g. active", (v) => { draft = { target:draft.target, comp:draft.comp, par:v.toLowerCase() }; renderFlow(); }, draft.par, pars));
   }
   step(3, "Parameter", !!draft.par, draft.comp && !draft.par, s3, draft.par);
   // 4 control
