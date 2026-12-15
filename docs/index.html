@@ -80,7 +80,7 @@ details.menu[open] > summary::after { content:" ▴"; }
 main { padding:calc(28px + 40px) var(--m) 80px; max-width:1680px; margin:0 auto; }
 @media (max-width:760px) {
   :root { --m:12px; }
-  main { padding-left:22px; }   /* room for the fold carets */
+  main { padding-left:22px; }   /* room for the target fold caret */
   .toolbar { flex-wrap:wrap; overflow:visible; }
   .toolbar .spacer, .toolbar .sep { display:none; }
   .toolbar input.search { flex:1 1 120px; }
@@ -103,39 +103,58 @@ details.fold > summary:hover::before { color:var(--ink); }
 .h1 .meta { font-size:14px; font-weight:400; color:var(--mute); }
 .target { margin:0 0 36px; padding-top:8px; border-top:1px solid var(--line); }
 .target.offline .cols { opacity:.38; filter:grayscale(1); }
+.target > summary { margin-bottom:10px; }
 .target.offline .cols .ctl :is(.word,.tog,.menu-w,.track) { pointer-events:none; }
 
-/* columns: components flow like a masonry; one column on a phone */
-.cols { columns:300px; column-gap:32px; margin-top:12px; }
-.density-compact .cols { columns:230px; column-gap:20px; }
+/* ---------- grid: cells share one 1 px ink line, as the catalogue's split panels ---------- */
+.cols { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); border-top:1px solid var(--line); border-left:1px solid var(--line); }
+.density-compact .cols { grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); }
+.cols > * { border-right:1px solid var(--line); border-bottom:1px solid var(--line); min-width:0; }
+.cols > .empty { padding:10px 14px; grid-column:1 / -1; }
 
-/* component frame: catalogue group (3 px radius, border in group colour, title in group colour) */
-.comp { break-inside:avoid; margin:0 0 28px; padding-top:22px; position:relative; --gt:var(--g); }
-/* light colours get a black title by day, as the catalogue's light groups do; the frame keeps the colour */
-.theme-day .comp:is([data-group=sensing],[data-group="360"],[data-group=video],[data-group=sim],[data-group=audio],[data-group=hw]) { --gt:#000; }
-.comp > details > summary { position:absolute; top:0; left:0; right:0; font-size:15px; font-weight:700; line-height:1.2; color:var(--gt); display:flex; justify-content:space-between; gap:8px; }
-.comp > details > summary .addr { color:var(--mute); font-weight:400; font-size:12px; opacity:0; transition:opacity .18s; }
-.comp:hover > details > summary .addr, .edit-on .comp > details > summary .addr { opacity:1; }
-.comp .body { border:2px solid var(--g); border-radius:3px; padding:6px 14px 10px; background:var(--bg); background:color-mix(in srgb, var(--g) var(--fill), var(--bg)); }
-/* neutral grey groups: catalogue grey frame, pale fill, uppercase regular title in ink */
-.comp[data-group=plain] { --gt:var(--ink); }
-.comp[data-group=plain] .body { border-color:var(--g-plain); background:var(--neutral-fill); }
-.comp[data-group=plain] > details > summary { text-transform:uppercase; font-weight:400; letter-spacing:.02em; }
-.density-compact .comp .body { padding:2px 8px 6px; }
-.comp > details:not([open]) > summary { position:static; padding-bottom:2px; border-bottom:2px solid var(--g); }
-.comp > details:not([open]) { margin-top:-20px; }
+/* a category: one family of components, folded as a whole (catalogue tab header: 28 px, 12 px text) */
+.cat { margin:0 0 16px; }
+.cat > summary { display:flex; align-items:center; gap:8px; height:28px; padding:0 8px 0 5px; border:1px solid var(--line); border-bottom:0; font-size:12px; }
+.cat:not([open]) > summary { border-bottom:1px solid var(--line); }
+.cat > summary .sw { width:10px; height:10px; background:var(--g); flex:0 0 auto; }
+.cat > summary .n { margin-left:auto; color:var(--mute); }
+
+/* every fold arrow that sits inside a header: in the flow, not in the margin */
+:is(.cat, .comp details, .sec) > summary::before { position:static; display:inline-block; width:12px; flex:0 0 12px; text-align:center; color:inherit; opacity:.7; }
+
+/* a component cell: its label is a solid block in the group colour, like the catalogue's node labels.
+   Label text is black where black reads on the colour, white only where it does not (indigo by day). */
+.comp { position:relative; background:var(--node); --gt:#000; }
+.theme-day .comp[data-group=spatial] { --gt:#fff; }
+.comp[data-group=plain] { --g:var(--g-plain); }
+.comp > details > summary { display:flex; align-items:center; gap:8px; min-height:32px; padding:4px 10px 4px 6px;
+  background:var(--g); color:var(--gt); font-size:15px; font-weight:400; line-height:1.2; }
+.comp > details > summary .t { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.comp > details > summary .addr { font-size:12px; opacity:0; transition:opacity .18s; white-space:nowrap; }
+.comp:hover > details > summary .addr, .edit-on .comp > details > summary .addr { opacity:.75; }
+/* rows run edge to edge; the text keeps a 14 px margin; a slider line runs the full width, edge = min and max */
+.comp .body { padding:0; }
+.comp .ctl { padding:0 14px; }
+.comp .ctl:last-child { border-bottom:0; }
+.comp .slider .track { margin:0 -14px; }
+.comp .ctl .ack { right:14px; }
+.edit-on .comp .ctl { padding-right:40px; }
+.edit-on .comp .ctl .del { right:4px; }
+.comp .word.edit-only { padding:8px 14px; }
+.density-compact .comp .ctl { padding:0 10px; }
+.density-compact .comp .slider .track { margin:0 -10px; }
 .handle { display:none; cursor:grab; color:var(--mute); margin-right:6px; }
 .edit-on .handle { display:inline; }
 .comp.dragging { opacity:.4; }
-.comp.drop-before { box-shadow:0 -3px 0 var(--g-hw); }
+.comp.drop-before { box-shadow:inset 3px 0 0 var(--g-hw); }
 .edit-only { display:none !important; }
 .edit-on .edit-only { display:flex !important; }
-.groupset { align-items:center; gap:10px; font-size:12px; color:var(--mute); border-bottom:1px solid var(--rule); padding:2px 0 4px; }
+.groupset { align-items:center; gap:10px; font-size:12px; color:var(--mute); border-bottom:1px solid var(--rule); padding:2px 14px 4px; }
 .groupset select { font-size:12px; padding:2px 0; flex:1; }
 
 /* ---------- controls ---------- */
 .ctl { position:relative; display:flex; align-items:center; gap:10px; min-height:40px; border-bottom:1px solid var(--rule); }
-.comp .ctl { border-bottom-color:color-mix(in srgb, var(--g) 35%, var(--rule)); }
+
 .density-compact .ctl { min-height:30px; font-size:14px; }
 .ctl:last-of-type { border-bottom:0; }
 .ctl .lab { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -186,14 +205,14 @@ details.fold > summary:hover::before { color:var(--ink); }
 /* readouts from TD: grey, never blue; a bar for values from 0 to 1 */
 .readout .val { color:var(--ink); }
 /* a parameter TD made from this page and nobody has wired up yet: red, black text, until it is linked in TD */
-.ctl.unlinked { background:var(--bad); color:#000; padding:0 8px; border-bottom-color:#000; }
+.ctl.unlinked { background:var(--bad); color:#000; padding:0 14px; border-bottom-color:#000; }
 .ctl.unlinked :is(.lab,.val,.word,.tog,.menu-w button,.ack) { color:#000; }
 .ctl.unlinked .track::before { background:rgba(0,0,0,.45); }
 .ctl.unlinked .track :is(.fill,.knob) { background:#000; }
 .ctl.unlinked .tog .dot { border-color:#000; }
 .ctl.unlinked .tog.on .dot { background:#000; }
 .make-note { font-size:14px; margin:0 0 8px; }
-.about-line { font-size:11px; color:var(--mute); padding:6px 0 0; }
+.about-line { font-size:11px; color:var(--mute); padding:6px 14px 8px; border-top:1px solid var(--rule); }
 .bar { position:relative; flex:0 0 45%; height:12px; }
 .bar::before { content:""; position:absolute; left:0; right:0; top:6px; height:1px; background:var(--rule); }
 .bar span { position:absolute; left:0; top:4px; height:5px; background:var(--mute); }
@@ -203,9 +222,9 @@ details.fold > summary:hover::before { color:var(--ink); }
 .pinned .word { font-size:18px; }
 
 /* ---------- build page ---------- */
-.flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:0 16px; align-items:start; }
-.step { border:1px solid var(--line); background:var(--node); padding:12px 14px 16px; margin:0 0 16px; }
-.step h3 { font-size:11px; font-weight:500; letter-spacing:.04em; text-transform:uppercase; margin:0 0 8px; color:var(--mute); }
+.flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:0; align-items:stretch; padding:0 1px 1px 0; }
+.step { border:1px solid var(--line); background:var(--node); padding:0 14px 16px; margin:0 -1px -1px 0; }
+.step h3 { display:flex; align-items:center; gap:8px; height:28px; margin:0 -14px 10px; padding:0 8px; border-bottom:1px solid var(--line); font-size:12px; font-weight:400; color:var(--mute); }
 .step h3 b { color:var(--ink); font-weight:500; }
 .step.is-current h3 b { color:var(--ctl); }
 .step.locked { opacity:.35; pointer-events:none; }
@@ -233,12 +252,12 @@ details.fold > summary:hover::before { color:var(--ink); }
 .list > div { padding:10px 0; border-bottom:1px solid var(--rule); }
 .list > div:last-child { border-bottom:0; }
 .list time { display:block; font-size:12px; color:var(--mute); }
-.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:0 16px; }
-.sec { margin:0 0 16px; padding:12px 14px 14px; border:1px solid var(--line); background:var(--node); }
-.sec > summary { font-size:11px; font-weight:500; letter-spacing:.04em; text-transform:uppercase; color:var(--ink); padding:2px 0 8px; }
-.sec > summary { padding-left:16px; }
-.sec > summary::before { left:0 !important; }
-.two { align-items:start; }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:0; }
+.sec { margin:0 -1px -1px 0; padding:0 14px 14px; border:1px solid var(--line); background:var(--node); }
+.sec:not([open]) { padding-bottom:0; }
+.sec > summary { display:flex; align-items:center; gap:8px; height:28px; margin:0 -14px 10px; padding:0 8px 0 5px; border-bottom:1px solid var(--line); font-size:12px; font-weight:400; color:var(--ink); }
+.sec:not([open]) > summary { border-bottom:0; margin-bottom:0; }
+.two { align-items:stretch; }
 table { border-collapse:collapse; width:100%; font-size:14px; }
 td,th { text-align:left; padding:8px 12px 8px 0; border-bottom:1px solid var(--rule); font-weight:400; }
 th { color:var(--mute); font-size:12px; }
@@ -277,7 +296,7 @@ th { color:var(--mute); font-size:12px; }
   <details class="menu"><summary class="tb">Folding</summary><div class="menu-panel">
     <button data-fold="open">Expand all</button>
     <button data-fold="close">Collapse all</button>
-    <button data-fold="targets">Targets only</button>
+    <button data-fold="targets">Titles only</button>
     <hr>
     <button id="densityBtn">Compact controls</button>
   </div></details>
@@ -347,7 +366,7 @@ th { color:var(--mute); font-size:12px; }
       <div class="room-new" id="keyMade"></div>
     </details>
     <details class="fold sec" open id="roomsSec" hidden><summary>Rooms</summary>
-      <p class="page-note" id="roomsNote">A room is a hub of its own: its own targets, phrases and key. Students working on their own get a room; nobody in the lab sees it, and it does not see the lab.</p>
+      <p class="page-note" id="roomsNote"></p>
       <div class="list" id="roomsList"></div>
       <form class="rooms-form" id="roomForm"><input id="roomNew" placeholder="New room, e.g. anna-ben" autocomplete="off" spellcheck="false"><button class="act main">Make room</button></form>
       <div class="room-new" id="roomMade"></div>
@@ -764,13 +783,18 @@ function renderLive() {
   M.forEach((t) => {
     const tf = foldEl("t:" + t.name, "target" + (t.live ? "" : " offline"),
       `<span class="h1"><span><span class="ldot ${t.live ? "on" : ""}"></span>${esc(t.name)}</span><span class="meta">${esc(targetMeta(t))}</span></span>`);
+    if (!t.comps.length) { const e = document.createElement("div"); e.className = "cols"; e.innerHTML = `<span class="empty">No controls for ${esc(t.name)} yet. Add one under New control.</span>`; tf.appendChild(e); }
+    // one collapsible category per family, in the catalogue's order; components keep their own order inside
+    const cats = {};
+    t.comps.forEach((c) => { const g = groupOf(t.name, c.id); (cats[g] = cats[g] || []).push(c); });
+    Object.keys(GROUPS).filter((g) => cats[g]).forEach((g) => {
+    const cat = foldEl(`g:${t.name}:${g}`, "cat", `<span class="sw"></span><span>${esc(GROUPS[g])}</span><span class="n">${cats[g].length}</span>`);
+    cat.style.setProperty("--g", `var(--g-${g})`); cat.dataset.group = g;
     const cols = document.createElement("div"); cols.className = "cols";
-    if (!t.comps.length) { cols.style.columns = "auto"; cols.innerHTML = `<span class="empty">No controls for ${esc(t.name)} yet. Add one under New control.</span>`; }
-    t.comps.forEach((c) => {
-      const g = groupOf(t.name, c.id);
+    cats[g].forEach((c) => {
       const box = document.createElement("div"); box.className = "comp"; box.style.setProperty("--g", `var(--g-${g})`); box.dataset.id = c.id; box.dataset.group = g;
       const title = c.td ? c.td.name : c.id || "(no component)";
-      const f = foldEl(`c:${t.name}:${c.id}`, "", `<span><span class="handle" title="Drag to move">⋮⋮</span>${esc(title)}</span><span class="addr">/${esc(c.id)} · ${GROUPS[g]}</span>`);
+      const f = foldEl(`c:${t.name}:${c.id}`, "", `<span class="handle" title="Drag to move">⋮⋮</span><span class="t">${esc(title)}</span><span class="addr">/${esc(c.id)}</span>`);
       const body = document.createElement("div"); body.className = "body";
       // group colour (edit mode)
       const gs = document.createElement("label"); gs.className = "groupset edit-only";
@@ -798,10 +822,12 @@ function renderLive() {
       $(".handle", box).addEventListener("pointerdown", () => { box.draggable = true; });
       box.addEventListener("dragstart", (e) => { box.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
       box.addEventListener("dragend", () => { box.classList.remove("dragging"); box.draggable = false; $$(".drop-before").forEach((x) => x.classList.remove("drop-before"));
-        layout.order[t.name] = $$(".comp", cols).map((x) => x.dataset.id); saveLayout(); });
+        layout.order[t.name] = $$(".comp", tf).map((x) => x.dataset.id); saveLayout(); });
       box.addEventListener("dragover", (e) => { e.preventDefault(); const d = $(".dragging", cols); if (!d || d === box) return; $$(".drop-before", cols).forEach((x) => x.classList.remove("drop-before")); box.classList.add("drop-before"); cols.insertBefore(d, box); });
     });
-    tf.appendChild(cols); root.appendChild(tf);
+    cat.appendChild(cols); tf.appendChild(cat);
+    });
+    root.appendChild(tf);
   });
   applyFilters(); tdSync();
 }
@@ -1130,8 +1156,8 @@ async function renderRooms() {
   try {
     const r = await call("/rooms");
     if (!r.ok) { sec.hidden = true; return; }
-    $("#roomsNote").textContent = "A room is a hub of its own: its own targets, phrases and key. Students working on their own get a room; nobody in the lab sees it, and it does not see the lab."
-      + (isAdmin() ? " You see every room and who made it." : ` You have ${r.rooms.length} of ${r.max} rooms.`);
+    $("#roomsNote").textContent = "A room is a hub of its own, with its own targets, phrases and key, apart from the lab."
+      + (isAdmin() ? " All rooms, with who made them." : ` ${r.rooms.length} of ${r.max} rooms used.`);
     $("#roomForm").hidden = !isAdmin() && r.rooms.length >= r.max;
     $("#roomsList").innerHTML = r.rooms.length ? r.rooms.map((x) => `<div><time>made ${esc(clock(x.created))}${isAdmin() ? " by " + esc(byName(x)) : ""}${x.lastUsed ? " · last used " + esc(clock(new Date(x.lastUsed).toISOString())) : " · not used yet"}</time>${esc(x.name)} · <button class="act" data-reset="${esc(x.name)}" style="min-height:0;padding:0">New key</button> · <button class="act" data-del="${esc(x.name)}" style="min-height:0;padding:0">Remove</button></div>`).join("")
       : `<div class="mute">No rooms yet.</div>`;
@@ -1159,7 +1185,7 @@ async function renderKeys() {
   $("#keyForm").hidden = !isAdmin();
   if (!isAdmin()) {
     $("#keysTitle").textContent = "My key";
-    $("#keysNote").textContent = "This device uses your own lab key. Renew it if it may have been seen by someone else: this device switches to the new key, other devices with the old key are disconnected.";
+    $("#keysNote").textContent = "The key this device uses. Renew it if someone else may have seen it: this device moves to the new key, others still on the old one are disconnected.";
     $("#keysList").innerHTML = `<div><time>Name</time>${esc(me.name || "")} · <button class="act" id="keyRenew" style="min-height:0;padding:0">Renew my key</button></div>`;
     $("#keyRenew").onclick = async () => {
       if (!confirm("Make a new key for yourself? The old one stops working at once, also on your other devices.")) return;
@@ -1171,7 +1197,7 @@ async function renderKeys() {
     return;
   }
   $("#keysTitle").textContent = "Keys";
-  $("#keysNote").textContent = "Your key is the admin key. Everyone else gets a key of their own: it can be reset or removed without touching anyone else's. What a member made stays when their key is removed.";
+  $("#keysNote").textContent = "One key per person or device. Each can be renamed, renewed or removed on its own; what someone made stays when their key goes.";
   try {
     const r = await call("/keys");
     if (!r.ok) { sec.hidden = true; return; }
@@ -1290,7 +1316,7 @@ $$("details.menu").forEach((d) => d.addEventListener("toggle", () => {
 document.addEventListener("click", (e) => { if (!e.target.closest("details.menu")) $$("details.menu").forEach((d) => (d.open = false)); });
 $$("[data-fold]").forEach((b) => (b.onclick = () => {
   const m = b.dataset.fold;
-  $$("[data-view=live] details.fold").forEach((d) => { const isT = d.classList.contains("target"); d.open = m === "open" ? true : m === "close" ? false : isT; });
+  $$("[data-view=live] details.fold").forEach((d) => { const isT = d.classList.contains("target"); d.open = m === "open" ? true : m === "close" ? false : isT || d.classList.contains("cat"); });
 }));
 $("#densityBtn").onclick = () => { const on = document.body.classList.toggle("density-compact"); $("#densityBtn").textContent = on ? "Comfortable controls" : "Compact controls"; store.set("compact", on); };
 if (store.get("compact", false)) { document.body.classList.add("density-compact"); $("#densityBtn").textContent = "Comfortable controls"; }
