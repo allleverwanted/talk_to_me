@@ -84,7 +84,7 @@ export class Hub {
     if (url.pathname === "/settings") return this.settings(request);
 
     if (url.pathname === "/ping") {
-      return json({ ok: true, msg: "ok", targets: this.connectedTargets() });
+      return json({ ok: true, msg: "ok", targets: this.connectedTargets(), pages: this.state.getWebSockets(PAGE).length });
     }
 
     if (url.pathname === "/commands" && request.method === "GET") {
@@ -296,9 +296,9 @@ export class Hub {
     if (request.method === "GET") {
       const visible = Object.entries(list).filter(([, r]) => this.isAdmin() || owner(r).id === this.who.id);
       const rooms = await Promise.all(visible.map(async ([name, r]) => {
-        let lastUsed = null;
-        try { lastUsed = (await (await roomStub(this.env, name).fetch(internalUrl("/_info"), { headers: { [ROOM_HEADER]: name } })).json()).lastUsed || null; } catch (_) {}
-        return { name, created: r.created, lastUsed, by: owner(r) };
+        let info = {};
+        try { info = await (await roomStub(this.env, name).fetch(internalUrl("/_info"), { headers: { [ROOM_HEADER]: name } })).json(); } catch (_) {}
+        return { name, created: r.created, lastUsed: info.lastUsed || null, targets: info.targets || [], pages: info.pages || 0, by: owner(r) };
       }));
       return json({ ok: true, rooms, max: this.isAdmin() ? null : MAX_ROOMS });
     }
@@ -361,7 +361,8 @@ export class Hub {
       for (const ws of this.state.getWebSockets()) { try { ws.close(1000, "room key reset"); } catch (_) {} }
       return json({ ok: true });
     }
-    if (url.pathname === "/_info") return json({ ok: true, lastUsed: (await this.state.storage.get("lastUsed")) || null });
+    if (url.pathname === "/_info") return json({ ok: true, lastUsed: (await this.state.storage.get("lastUsed")) || null,
+      targets: this.connectedTargets(), pages: this.state.getWebSockets(PAGE).length });
     if (url.pathname === "/_wipe") {
       for (const ws of this.state.getWebSockets()) { try { ws.close(1000, "room removed"); } catch (_) {} }
       await this.state.storage.deleteAll();
