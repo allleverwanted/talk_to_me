@@ -1,0 +1,1856 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-day">
+<head>
+<meta charset="utf-8"><script>
+// PREVIEW ONLY: a fake hub with research's real component list
+localStorage.setItem("ttm.rooms", JSON.stringify({lab:"preview"})); localStorage.setItem("ttm.room","lab"); localStorage.setItem("ttm.token","preview");
+localStorage.setItem("ttm.theme.preview", "1"); if (location.hash.includes("night")) localStorage.setItem("ttm.ui.theme", JSON.stringify("night")); else localStorage.setItem("ttm.ui.theme", JSON.stringify("day"));
+const STATE = {"macbook-td": {"address": "/blackout/blackout", "ok": true, "status": "connected", "at": "2026-12-15T11:30:00Z", "comps": {"blackout": {"name": "blackout", "color": "#ff8aa0", "pars": [{"n": "blackout", "l": "Blackout", "s": "toggle", "h": "On: fade the picture to black. Off: fade back. Voice: \"blackout\".", "def": false}, {"n": "fadetime", "l": "Fade Time", "s": "float", "h": "Seconds the fade to black (and back) takes; 0 cuts at once.", "min": 0.0, "max": 10.0, "def": 1.0}, {"n": "cut", "l": "Cut", "s": "pulse", "h": "Jump to the current Blackout state without fading (Panic uses this)."}, {"n": "build", "l": "Build Number", "s": "int", "ro": 1, "min": 0.0, "max": 1.0, "def": 0}, {"n": "date", "l": "Build Date", "s": "str", "ro": 1}, {"n": "touchbuild", "l": "Touch Build", "s": "str", "ro": 1}, {"n": "test2", "l": "Test2", "s": "pulse", "h": "Made from the control page, not used yet (red on the page): bind it to something inside the COMP, or read it from anywhere with an expression, and the page marks it blue.", "made": 1, "unlinked": 1}, {"n": "p3213213", "l": "3213213", "s": "toggle", "h": "Made from the control page, not used yet (red on the page): bind it to something inside the COMP, or read it from anywhere with an expression, and the page marks it blue.", "def": false, "made": 1, "ref": "/project1/level1"}], "d": "Fades the picture to black and back. Cut jumps straight there."}, "crossfade": {"name": "crossfade", "color": "#ff8aa0", "pars": [{"n": "mix", "l": "Mix", "s": "float", "h": "Where the picture is between input 1 (A, 0) and input 2 (B, 1). Every change fades over Fade Time; drag it on the control page.", "min": 0.0, "max": 1.0, "def": 0.0}, {"n": "fadetime", "l": "Fade Time", "s": "float", "h": "Seconds to travel the whole way from A to B; 0 cuts.", "min": 0.0, "max": 10.0, "def": 2.0}, {"n": "toa", "l": "To A", "s": "pulse", "h": "Fade to input 1 (A). Voice: \"to a\"."}, {"n": "tob", "l": "To B", "s": "pulse", "h": "Fade to input 2 (B). Voice: \"to b\"."}, {"n": "curve", "l": "Curve", "s": "menu", "h": "Linear: even speed. Smooth: eases in and out.", "opts": ["linear", "smooth"], "labels": ["Linear", "Smooth"], "def": "linear"}, {"n": "build", "l": "Build Number", "s": "int", "ro": 1, "min": 0.0, "max": 1.0, "def": 0}, {"n": "date", "l": "Build Date", "s": "str", "ro": 1}, {"n": "touchbuild", "l": "Touch Build", "s": "str", "ro": 1}], "d": "Blends between two pictures, A and B, by hand (Mix) or with a timed fade (To A, To B). The viewer shows the picture with a big A or B; the output stays clean."}, "cue_list": {"name": "cue_list", "color": "#ff8aa0", "pars": [{"n": "go", "l": "Go", "s": "pulse", "h": "Run the next cue (Cue + 1). Voice: \"go\"."}, {"n": "back", "l": "Back", "s": "pulse", "h": "Go back to the previous cue: the show returns to the state of that cue. Voice: \"back\"."}, {"n": "savecue", "l": "Save cue", "s": "pulse", "h": "Save the show as it is now as a new cue at the end of the list (number shown in Cue). Only settings that changed since the cue before are stored. Voice: \"save cue\"."}, {"n": "deletecue", "l": "Delete cue", "s": "pulse", "h": "Delete the current cue (the one in Cue); Go then runs the cue that came after it. Voice: \"delete cue\"."}, {"n": "newname", "l": "New cue name", "s": "str", "h": "Name for the next saved cue; empty gives \"Cue <number>\". Cleared after Save cue.", "def": ""}, {"n": "jump", "l": "Jump To", "s": "int", "h": "Cue number to jump to (from 1); changing it puts the show in that cue's state. Voice: \"cue 3\".", "min": 0.0, "max": 20.0, "def": 0}, {"n": "hold", "l": "Hold", "s": "toggle", "h": "On: Go, Back and Jump do nothing (Panic turns this on). Save cue and Delete cue still work.", "def": false}, {"n": "cue", "l": "Cue", "s": "int", "ro": 1, "h": "Number of the current cue, from 1; 0 before the first. Read-only.", "min": 0.0, "max": 1.0, "def": 0}, {"n": "count", "l": "Count", "s": "int", "ro": 1, "h": "How many cues the list holds. Read-only.", "min": 0.0, "max": 1.0, "def": 0}, {"n": "current", "l": "Current", "s": "str", "ro": 1, "h": "Name of the current cue, or what just happened (saved, deleted, not found). Read-only."}, {"n": "build", "l": "Build Number", "s": "int", "ro": 1, "min": 0.0, "max": 1.0, "def": 0}, {"n": "date", "l": "Build Date", "s": "str", "ro": 1}, {"n": "touchbuild", "l": "Touch Build", "s": "str", "ro": 1}], "d": "Cue list for a show. Set everything as you want it, then Save cue: it becomes the next numbered cue (only what changed is stored, no typing). Go runs the next cue, Back the previous one, Jump goes to any number; Delete cue removes the current one. The viewer lists the cues with the current one marked; the CHOP output gives cue, count and fade progress."}, "device_status": {"name": "device_status", "color": "#ff8aa0", "pars": [{"n": "fps", "l": "FPS", "s": "float", "ro": 1, "h": "Frames per second, in steps of 5 (so small wobble does not flood the hub). Read-only.", "min": 0.0, "max": 1.0, "def": 0.0}, {"n": "droppedframes", "l": "Dropped Frames", "s": "int", "ro": 1, "h": "Frames dropped since TouchDesigner started. Read-only.", "min": 0.0, "max": 1.0, "def": 0}, {"n": "gpumemused", "l": "GPU Memory (MB)", "s": "int", "ro": 1, "h": "GPU memory in use, in MB, rounded to 10 MB so the hub is not sent every small change. Read-only.", "min": 0.0, "max": 1.0, "def": 0}, {"n": "hubstatus", "l": "Hub", "s": "str", "ro": 1, "h": "Connection of talk_to_me to the hub: connected or disconnected. Read-only."}, {"n": "uptime", "l": "Uptime", "s": "str", "ro": 1, "h": "Time since TouchDesigner started, hours:minutes (minutes only, so it changes once a minute). Read-only."}, {"n": "build", "l": "Build Number", "s": "int", "ro": 1, "min": 0.0, "max": 1.0, "def": 0}, {"n": "date", "l": "Build Date", "s": "str", "ro": 1}, {"n": "touchbuild", "l": "Touch Build", "s": "str", "ro": 1}], "d": "Shows how this computer is doing: frame rate, dropped frames, GPU memory, hub connection and uptime."}, "lfo_ramp": {"name": "lfo_ramp", "color": "#ff8aa0", "pars": [{"n": "mode", "l": "Mode", "s": "menu", "h": "LFO: a wave that repeats for as long as Play is on (uses Shape, Rate, Depth, Offset). Ramp: one run from From to To over Time, then it stays at To (uses From, To, Time). The other mode's settings are greyed out.", "opts": ["lfo", "ramp"], "labels": ["LFO", "Ramp"], "def": "lfo"}, {"n": "play", "l": "Play", "s": "toggle", "h": "On: the output moves (the LFO swings, the ramp runs; switching Play on after a finished ramp runs it again). Off: the output holds where it is. Voice: \"play\" / \"stop\".", "def": true}, {"n": "restart", "l": "Restart", "s": "pulse", "h": "Start again from the beginning: the LFO from the start of its wave, the ramp from From. Also turns Play on. Voice: \"restart\"."}, {"n": "shape", "l": "Shape", "s": "menu", "h": "(LFO) Wave shape: sine, triangle, ramp (saw), square or pulse.", "opts": ["sin", "tri", "ramp", "square", "pulse"], "labels": ["Sine", "Triangle", "Saw", "Square", "Pulse"], "def": "sin", "off": 1}, {"n": "rate", "l": "Rate", "s": "float", "h": "(LFO) Waves per second (Hz). 0.5 = one wave every two seconds.", "min": 0.0, "max": 5.0, "def": 0.5, "off": 1}, {"n": "depth", "l": "Depth", "s": "float", "h": "(LFO) How far the wave swings each way from Offset.", "min": 0.0, "max": 1.0, "def": 1.0, "off": 1}, {"n": "offset", "l": "Offset", "s": "float", "h": "(LFO) The middle of the wave: the value it swings around.", "min": -1.0, "max": 1.0, "def": 0.0, "off": 1}, {"n": "from", "l": "From", "s": "float", "h": "(Ramp) Value the ramp starts at.", "min": 0.0, "max": 1.0, "def": 0.0}, {"n": "to", "l": "To", "s": "float", "h": "(Ramp) Value the ramp ends at and then stays at.", "min": 0.0, "max": 1.0, "def": 1.0}, {"n": "time", "l": "Time", "s": "float", "h": "(Ramp) Seconds the ramp takes from From to To.", "min": 0.1, "max": 60.0, "def": 5.0}, {"n": "value", "l": "Value", "s": "float", "ro": 1, "h": "The number lfo_ramp sends out right now (its CHOP output). Read-only; watch it move while Play is on.", "min": 0.0, "max": 1.0, "def": 0.0}, {"n": "build", "l": "Build Number", "s": "int", "ro": 1, "min": 0.0, "max": 1.0, "def": 0}, {"n": "date", "l": "Build Date", "s": "str", "ro": 1}, {"n": "touchbuild", "l": "Touch Build", "s": "str", "ro": 1}], "d": "Makes a moving number to drive anything: a repeating wave (LFO) or a one-off ramp from one value to another. Play runs it, Restart starts it again from the beginning; Value shows the number now."}, "media_sequencer": {"name": "media_sequencer", "color": "#ff8aa0", "pars": [{"n": "order", "l": "Order", "s": "menu", "h": "Sequence: in name order. Random: shuffled, no repeat until every file has played.", "opts": ["sequence", "random"], "labels": ["Sequence", "Random"], "def": "sequence"}, {"n": "advance", "l": "Advance After", "s": "float", "h": "Seconds before the next file comes on by itself; 0 = only with Next.", "min": 0.0, "max": 60.0, "def": 0.0}, {"n": "playing", "l": "Playing", "s": "toggle", "h": "On: movies play and Advance After counts. Off: everything holds (Panic turns this off).", "def": true}, {"n": "play", "l": "Play", "s": "pulse", "h": "Turn Playing on. Voice: \"play\"."}, {"n": "stop", "l": "Stop", "s": "pulse", "h": "Turn Playing off. Voice: \"stop\"."}, {"n": "next", "l": "Next", "s": "pulse", "h": "Next file (by Order). Voice: \"next\"."}, {"n": "prev", "l": "Previous", "s": "pulse", "h": "The file before this one. Voice: \"previous\"."}, {"n": "item", "l": "Item", "s": "int", "ro": 1, "h": "Number of the file on screen, from 1; 0 when the folder is empty. Read-only.", "min": 0.0, "max": 1.0, "def": 0}, {"n": "current", "l": "Current", "s": "str", "ro": 1, "h": "Name of the file on screen. Read-only."}, {"n": "build", "l": "Build Number", "s": "int", "ro": 1, "min": 0.0, "max": 1.0, "def": 0}, {"n": "date", "l": "Build Date", "s": "str", "ro": 1}, {"n": "touchbuild", "l": "Touch Build", "s": "str", "ro": 1}], "d": "Plays the images and videos in a folder one after another, in order or at random. Starts on TouchDesigner's sample movies; set Folder to your own."}, "panic": {"name": "panic", "color": "#ff8aa0", "pars": [{"n": "panic", "l": "Panic", "s": "pulse", "h": "Panic: picture to black at once, everything that moves stops, the cue list holds (whatever the tags under Affects say). Voice: \"panic\"."}, {"n": "release", "l": "Release", "s": "pulse", "h": "Undo the Panic: every setting Panic changed goes back to what it was before. Voice: \"release\"."}, {"n": "engaged", "l": "Panic on", "s": "toggle", "ro": 1, "h": "On while a Panic is in force (after Panic, until Release). Read-only."}, {"n": "affects", "l": "Affects", "s": "str", "ro": 1, "h": "What Panic will do, found from tags on the COMPs next to it. Read-only. To add a COMP, give it a tag panic:<Parameter>=<value> (Panic sets that parameter, e.g. panic:Play=0) or panic:<Pulse> (Panic fires that pulse, e.g. panic:Cut). Release puts every value back."}, {"n": "lastaction", "l": "Last Action", "s": "str", "ro": 1, "h": "What the last Panic or Release did, and which COMPs it touched. Read-only."}, {"n": "build", "l": "Build Number", "s": "int", "ro": 1, "min": 0.0, "max": 1.0, "def": 0}, {"n": "date", "l": "Build Date", "s": "str", "ro": 1}, {"n": "touchbuild", "l": "Touch Build", "s": "str", "ro": 1}], "d": "Panic button. Pressing Panic: picture to black at once, everything that moves stops, the cue list holds. Release puts every setting back as it was. What it touches is listed under Affects; any COMP joins with a tag like panic:Play=0."}, "text_to_screen": {"name": "text_to_screen", "color": "#ff8aa0", "pars": [{"n": "text", "l": "Text", "s": "str", "h": "What to show. Type it here or on the control page.", "def": "Talk to me"}, {"n": "fit", "l": "Fit", "s": "toggle", "h": "On: the text grows or shrinks to fill the picture (inside a 40 px margin), whatever its length; Size is not used. Off: Size sets the font size, and text that would not fit is still shrunk to fit.", "def": true}, {"n": "size", "l": "Size", "s": "float", "h": "Font size in points (at 1280 x 720), used when Fit is off.", "min": 8.0, "max": 300.0, "def": 64.0, "off": 1}, {"n": "posx", "l": "Position X", "s": "float", "h": "Horizontal position: 0 is the centre, -0.5 the left edge, 0.5 the right.", "min": -0.5, "max": 0.5, "def": 0.0}, {"n": "posy", "l": "Position Y", "s": "float", "h": "Vertical position: 0 is the centre, -0.5 the bottom, 0.5 the top.", "min": -0.5, "max": 0.5, "def": 0.0}, {"n": "visible", "l": "Visible", "s": "toggle", "h": "On: the text is shown (fading in), off: hidden (fading out). Show and Hide set this.", "def": false}, {"n": "fadein", "l": "Fade In", "s": "float", "h": "Seconds to fade in.", "min": 0.0, "max": 5.0, "def": 0.5}, {"n": "fadeout", "l": "Fade Out", "s": "float", "h": "Seconds to fade out.", "min": 0.0, "max": 5.0, "def": 0.5}, {"n": "build", "l": "Build Number", "s": "int", "ro": 1, "min": 0.0, "max": 1.0, "def": 0}, {"n": "date", "l": "Build Date", "s": "str", "ro": 1}, {"n": "touchbuild", "l": "Touch Build", "s": "str", "ro": 1}], "d": "Puts a line of text on screen that scales to fill the picture (Fit), with position and a fade in and out (Visible)."}, "timer_comp": {"name": "timer_comp", "color": "#ff8ba1", "pars": [{"n": "start", "l": "Start", "s": "pulse", "h": "Start the timer from the beginning, or resume it when paused. Does nothing while already playing. Voice: \"start\"."}, {"n": "stop", "l": "Stop", "s": "pulse", "h": "Pause the timer where it is; Start resumes it. Voice: \"stop\"."}, {"n": "gotodone", "l": "Go to Done", "s": "pulse", "h": "Jump straight to the Done state, skipping the rest. Voice: \"go to done\"."}, {"n": "initialize", "l": "Initialize", "s": "pulse", "h": "Reset the timer to zero and ready, without starting. Voice: \"initialize\" or \"reset\"."}, {"n": "length", "l": "Length", "s": "float", "h": "Timer length in seconds.", "min": 1.0, "max": 120.0, "def": 30.0}, {"n": "cycle", "l": "Cycle", "s": "toggle", "h": "Start again at the end of each run, without a limit, until Stop. Voice: \"cycle\".", "def": false}, {"n": "speed", "l": "Speed", "s": "float", "h": "Playback speed: 1 is real time, 2 runs twice as fast, 0 holds.", "min": 0.0, "max": 4.0, "def": 1.0}, {"n": "status", "l": "Status", "s": "str", "ro": 1, "h": "ready, running, paused or done. Read-only; follows timer1."}, {"n": "remaining", "l": "Remaining", "s": "float", "ro": 1, "h": "Seconds left in the current run. Read-only.", "min": 0.0, "max": 120.0, "def": 0.0}, {"n": "progress", "l": "Progress", "s": "float", "h": "How far the current run is, 0 to 1 (1 when done). Follows the timer; set it (or drag it on the control page) to jump the timer there.", "min": 0.0, "max": 1.0, "def": 0.0}, {"n": "active", "l": "Active", "s": "toggle", "h": "Linked to timer1 > Play (made from the control page).", "def": false, "made": 1, "link": "timer1/play"}, {"n": "build", "l": "Build Number", "s": "int", "ro": 1, "min": 0.0, "max": 1.0, "def": 0}, {"n": "date", "l": "Build Date", "s": "str", "ro": 1}, {"n": "touchbuild", "l": "Touch Build", "s": "str", "ro": 1}], "d": "Counts down a set length and shows the time left. Start, stop, jump anywhere with Progress."}, "nav360": {"name": "nav360", "color": "#00e5ff", "d": "Plays a 360 film around the visitor and turns it with their heading.", "pars": [{"n": "play", "l": "Play", "s": "pulse", "h": "Start the film."}, {"n": "pause", "l": "Pause", "s": "pulse", "h": "Hold the film."}, {"n": "restart", "l": "Restart", "s": "pulse", "h": "Back to the start."}, {"n": "film", "l": "Film", "s": "menu", "h": "Which 360 film plays.", "opts": ["atrium", "street", "forest", "studio"], "labels": ["Atrium", "Street", "Forest", "Studio"], "def": "atrium"}, {"n": "speed", "l": "Speed", "s": "float", "h": "Playback speed; 1 is normal.", "min": 0, "max": 2, "def": 1.0}, {"n": "heading", "l": "Heading", "s": "float", "h": "Where the visitor faces, degrees.", "ro": 1, "min": 0, "max": 360}]}, "Ambisonics_sound_ctrl": {"name": "Ambisonics_sound_ctrl", "color": "#ff1744", "d": "Spatial sound: places sources around the listener on 16 speakers.", "pars": [{"n": "mute", "l": "Mute", "s": "toggle", "h": "Silence all speakers.", "def": false}, {"n": "master", "l": "Master", "s": "float", "h": "Overall level in dB.", "min": -60, "max": 6, "def": 0.0}, {"n": "listenerx", "l": "Listener X", "s": "float", "h": "Listener position, metres from the centre.", "min": -3.5, "max": 3.5, "def": 0.0}, {"n": "listenerz", "l": "Listener Z", "s": "float", "h": "Listener position, metres forward.", "min": 0, "max": 6.5, "def": 3.0}]}, "audio_analysis_ctrl": {"name": "audio_analysis_ctrl", "color": "#ff1744", "d": "Listens to the sound and turns it into numbers: low, mid, high and total.", "pars": [{"n": "intensity", "l": "Intensity", "s": "float", "h": "Scales every band.", "min": 0, "max": 2, "def": 1.0}, {"n": "sensitivity", "l": "Sensitivity", "s": "float", "h": "How quickly quiet sounds count.", "min": 0, "max": 1, "def": 0.5}, {"n": "low", "l": "Low", "s": "float", "h": "Bass level now.", "ro": 1, "min": 0, "max": 1}, {"n": "total", "l": "Total", "s": "float", "h": "Overall level now.", "ro": 1, "min": 0, "max": 1}]}, "path_recorder": {"name": "path_recorder", "color": "#1e00a0", "d": "Records a walk through the room as a path, plays it back, and lets you edit it.", "pars": [{"n": "record", "l": "Record", "s": "toggle", "h": "Record the tracked position as a path.", "def": false}, {"n": "play", "l": "Play", "s": "pulse", "h": "Play the path back."}, {"n": "clear", "l": "Clear", "s": "pulse", "h": "Forget the path."}, {"n": "points", "l": "Points", "s": "int", "h": "Points in the path.", "ro": 1, "min": 0, "max": 1000}]}, "Azure_Kinect_sensor": {"name": "Azure_Kinect_sensor", "color": "#00ff00", "d": "Finds people in the room with the Kinect: bodies, joints, heads.", "pars": [{"n": "tracking", "l": "Tracking", "s": "toggle", "h": "Look for bodies.", "def": true}, {"n": "bodies", "l": "Bodies", "s": "int", "h": "People seen now.", "ro": 1, "min": 0, "max": 6}, {"n": "head", "l": "Head height", "s": "float", "h": "Highest head, metres.", "ro": 1, "min": 0, "max": 2.2}]}, "video_recorder": {"name": "video_recorder", "color": "#fbff00", "d": "Records the output to a movie file, or a still.", "pars": [{"n": "record", "l": "Record", "s": "toggle", "h": "Record a movie.", "def": false}, {"n": "still", "l": "Still", "s": "pulse", "h": "Save one picture."}, {"n": "format", "l": "Format", "s": "menu", "h": "File type.", "opts": ["prores", "h264", "hap", "png"], "labels": ["ProRes", "H.264", "Hap", "PNG"], "def": "h264"}]}, "projection_wall": {"name": "projection_wall", "color": "#fbff00", "d": "The picture on the wall, with its own brightness and blackout.", "pars": [{"n": "brightness", "l": "Brightness", "s": "float", "h": "Wall brightness.", "min": 0, "max": 1, "def": 1.0}, {"n": "blackout", "l": "Blackout", "s": "toggle", "h": "Wall to black.", "def": false}]}}, "values": {"/blackout/blackout": false, "/blackout/fadetime": 1.0, "/blackout/build": 4, "/blackout/date": "2026-12-15 10:59:47 UTC", "/blackout/touchbuild": "2025.33230", "/blackout/p3213213": true, "/crossfade/mix": 0.0, "/crossfade/fadetime": 2.0, "/crossfade/curve": "linear", "/crossfade/build": 3, "/crossfade/date": "2026-12-15 10:59:47 UTC", "/crossfade/touchbuild": "2025.33230", "/cue_list/newname": "", "/cue_list/jump": 0, "/cue_list/hold": false, "/cue_list/cue": 1, "/cue_list/count": 4, "/cue_list/current": "Open", "/cue_list/build": 3, "/cue_list/date": "2026-12-15 10:59:47 UTC", "/cue_list/touchbuild": "2025.33230", "/device_status/fps": 60.0, "/device_status/droppedframes": 0, "/device_status/gpumemused": 1090, "/device_status/hubstatus": "lab connected \u00b7 home connected", "/device_status/uptime": "3:34", "/device_status/build": 1, "/device_status/date": "2026-12-14 22:04:48 UTC", "/device_status/touchbuild": "2025.33230", "/lfo_ramp/mode": "ramp", "/lfo_ramp/play": true, "/lfo_ramp/shape": "ramp", "/lfo_ramp/rate": 4.768, "/lfo_ramp/depth": 0.152, "/lfo_ramp/offset": 0.0, "/lfo_ramp/from": 0.0, "/lfo_ramp/to": 4.621, "/lfo_ramp/time": 5.0, "/lfo_ramp/value": 2.88, "/lfo_ramp/build": 5, "/lfo_ramp/date": "2026-12-15 10:50:32 UTC", "/lfo_ramp/touchbuild": "2025.33230", "/media_sequencer/order": "sequence", "/media_sequencer/advance": 0.0, "/media_sequencer/playing": true, "/media_sequencer/item": 2, "/media_sequencer/current": "Movie.2.mp4", "/media_sequencer/build": 4, "/media_sequencer/date": "2026-12-15 10:50:32 UTC", "/media_sequencer/touchbuild": "2025.33230", "/panic/engaged": false, "/panic/affects": "blackout: Blackout=1, Cut; cue_list: Hold=1; lfo_ramp: Play=0; media_sequencer: Playing=0", "/panic/lastaction": "released: blackout, cue_list, lfo_ramp, media_sequencer", "/panic/build": 2, "/panic/date": "2026-12-15 10:29:30 UTC", "/panic/touchbuild": "2025.33230", "/text_to_screen/text": "Welcome in the lab", "/text_to_screen/fit": true, "/text_to_screen/size": 275.0, "/text_to_screen/posx": 0.0, "/text_to_screen/posy": 0.0, "/text_to_screen/visible": true, "/text_to_screen/fadein": 1.0, "/text_to_screen/fadeout": 1.0, "/text_to_screen/build": 3, "/text_to_screen/date": "2026-12-15 10:59:47 UTC", "/text_to_screen/touchbuild": "2025.33230", "/timer_comp/length": 30.0, "/timer_comp/cycle": false, "/timer_comp/speed": 1.0, "/timer_comp/status": "ready", "/timer_comp/remaining": 30.0, "/timer_comp/progress": 0.0, "/timer_comp/active": true, "/timer_comp/build": 2, "/timer_comp/date": "2026-12-15 10:46:57 UTC", "/timer_comp/touchbuild": "2025.33230", "/nav360/film": "street", "/nav360/speed": 1.0, "/nav360/heading": 212.0, "/Ambisonics_sound_ctrl/mute": false, "/Ambisonics_sound_ctrl/master": -6.0, "/Ambisonics_sound_ctrl/listenerx": 0.4, "/Ambisonics_sound_ctrl/listenerz": 3.6, "/audio_analysis_ctrl/intensity": 1.0, "/audio_analysis_ctrl/sensitivity": 0.5, "/audio_analysis_ctrl/low": 0.62, "/audio_analysis_ctrl/total": 0.48, "/path_recorder/record": false, "/path_recorder/points": 318, "/Azure_Kinect_sensor/tracking": true, "/Azure_Kinect_sensor/bodies": 2, "/Azure_Kinect_sensor/head": 1.74, "/video_recorder/record": false, "/video_recorder/format": "h264", "/projection_wall/brightness": 0.85, "/projection_wall/blackout": false}}, "lab2-td": {"address": "/lab_simulator/room", "ok": true, "status": "connected", "at": "2026-12-15T10:02:00Z", "comps": {"CALC_direction": {"name": "CALC_direction", "color": "#8f80d0", "d": "Turns a body's position into a direction: degrees and pitch.", "pars": [{"n": "testbody", "l": "Test body", "s": "menu", "h": "Fake a body to test with.", "opts": ["off", "mouse", "sliders", "spin"], "labels": ["Off", "Mouse", "Sliders", "Slow spin"], "def": "off"}, {"n": "degrees", "l": "Degrees", "s": "float", "h": "Direction now.", "ro": 1, "min": 0, "max": 360}, {"n": "flip", "l": "Flip facing", "s": "toggle", "h": "Swap front and back.", "def": false}]}, "lab_simulator": {"name": "lab_simulator", "color": "#fffb99", "d": "The lab as a 3D model: try rooms, visitors and projections without being there.", "pars": [{"n": "room", "l": "Room", "s": "menu", "h": "Which room.", "opts": ["lab", "studio", "hall"], "labels": ["Lab", "Studio", "Hall"], "def": "lab"}, {"n": "cone", "l": "Show cone", "s": "toggle", "h": "Show the visitor's view cone.", "def": true}]}}, "values": {"/CALC_direction/testbody": "spin", "/CALC_direction/degrees": 128.0, "/CALC_direction/flip": false, "/lab_simulator/room": "lab", "/lab_simulator/cone": true}}, "nuc-max": {"address": "/spat_patch/room", "ok": true, "status": "disconnected", "at": "2026-12-15T09:20:00Z", "comps": {"spat_patch": {"name": "spat_patch", "color": "#ff1744", "d": "A Max patch for spatial sound (example of a non-TD target).", "pars": [{"n": "room", "l": "Room size", "s": "float", "h": "Reverb room size.", "min": 0, "max": 1, "def": 0.5}, {"n": "panic", "l": "Panic", "s": "pulse", "h": "All sound off."}]}}, "values": {"/spat_patch/room": 0.4}}};
+window.fetch = async (url, opt) => { const u = new URL(url); const p = u.pathname; let b = {ok:true};
+  if (p === "/ping") b = {ok:true, targets:["macbook-td","lab2-td"]};
+  else if (p === "/state") b = {ok:true, state:STATE};
+  else if (p === "/commands") b = {ok:true, commands:{start:{phrase:"start",target:"macbook-td",address:"/timer_comp/start",args:[],by:{id:"admin",name:"admin"}}}};
+  else if (p === "/notes") b = {ok:true, notes:[{text:"lights a bit warmer", at:"2026-12-14T21:00:00Z"}]};
+  else if (p === "/me") b = {ok:true, role:"admin"};
+  else if (p === "/rooms") b = {ok:true, rooms:[{name:"home",targets:["macbook-td"],pages:1,created:"2026-12-14T20:00:00Z",by:{id:"admin",name:"admin"}},{name:"anna-ben",targets:["anna-td"],pages:2,created:"2026-12-14T20:00:00Z",by:{id:"a1",name:"Anna"}},{name:"test",targets:[],pages:0,created:"2026-12-14T20:00:00Z",by:{id:"admin",name:"admin"}}], max:null};
+  else if (p === "/keys") b = {ok:true, keys:[{id:"a1", name:"Anna's phone", created:"2026-12-15T00:00:00Z"}]};
+  return new Response(JSON.stringify(b), {status:200, headers:{"Content-Type":"application/json"}}); };
+window.WebSocket = class { constructor(){ this.readyState = 0; } send(){} close(){} };
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<script>
+// Day or night before the first paint: a saved choice, otherwise the local time (day 07:00-19:00), as the research catalogue does
+(function () { var t = null; try { t = JSON.parse(localStorage.getItem("ttm.ui.theme")); } catch (e) {}
+  var h = new Date().getHours(), day = t ? t === "day" : (h >= 7 && h < 19);
+  document.documentElement.className = day ? "theme-day" : "theme-night"; })();
+</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Talk to me · prototype 15 Dec</title>
+<style>
+/* Talk to me control page, in the research catalogue's design (Knowledge/DESIGN/researchcatalogue-design.md):
+   ink on paper, Arial, fine black outlines, square nodes, 3 px group frames with a 2 px border in the
+   group's own colour and the title above the frame, a thin fixed text toolbar, frosted square panels,
+   day by default and night by choice or local time. Flat: no shadows, no gradients, no big radii.
+   Colour: a group colour marks a component (never decoration); blue marks what you can operate
+   (controls blue, readouts grey); red is record / error / not linked; the green dot is live. */
+:root {
+  /* night: black surfaces, white ink and outlines, #222 hover; groups keep their colour */
+  --bg:#000; --ink:#fff; --mute:#8c8c8c; --rule:rgba(255,255,255,.22); --line:#fff; --hover:#222; --node:#000;
+  --frost:rgba(0,0,0,.55); --ctl:#6f9bff; --ok:#00ff00; --bad:#ff1744; --rec:#ff1744; --m:24px;
+  --fill:16%; --neutral-fill:#202020;
+  /* the catalogue's map colours, exact */
+  --g-sensing:#00ff00; --g-spatial:#1e00a0; --g-calc:#8f80d0; --g-360:#00e5ff; --g-video:#fbff00;
+  --g-sound:#ff1744; --g-audio:#ff8ba1; --g-sim:#fffb99; --g-hw:#ff9100; --g-plain:#c4c4c4;
+}
+.theme-night { --g-spatial:#7a6cff; --g-plain:#aab5c4; }   /* indigo is invisible on black */
+.theme-day {
+  /* day: paper and ink, #eee hover, black hairlines, link blue for controls */
+  --bg:#fff; --ink:#000; --mute:#5c5c5c; --rule:#c4c4c4; --line:#000; --hover:#eee; --node:#fff;
+  --frost:rgba(255,255,255,.6); --ctl:#0000ee; --ok:#00c853; --fill:7%; --neutral-fill:#f6f6f6;
+}
+* { box-sizing:border-box; }
+html,body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 Arial,Helvetica,sans-serif; -webkit-text-size-adjust:100%; }
+::selection { background:rgba(0,0,0,.16); color:#000; }
+.theme-night ::selection { background:rgba(255,255,255,.24); color:#fff; }
+button { font:inherit; color:inherit; background:transparent; border:0; border-radius:0; padding:0; cursor:pointer; }
+input,select,textarea { font:inherit; color:var(--ink); background:transparent; border:0; border-bottom:1px solid var(--rule); border-radius:0; padding:8px 0; min-width:0; }
+select option { background:var(--bg); color:var(--ink); }
+input::placeholder { color:var(--mute); }
+input:focus,textarea:focus,select:focus { outline:none; border-bottom-color:var(--ctl); }
+:focus-visible { outline:1px solid var(--ctl); outline-offset:2px; }
+.mute { color:var(--mute); }
+.num { font-variant-numeric:tabular-nums; }
+.mono { font-family:Menlo,Consolas,monospace; font-size:12px; }
+[hidden] { display:none !important; }
+
+/* ---------- toolbar (catalogue) ---------- */
+.toolbar { position:fixed; top:0; left:0; right:0; z-index:100; display:flex; align-items:center; gap:0;
+  min-height:28px; padding:0 4px; border:1px solid var(--line); font-size:14px; isolation:isolate; overflow-x:auto; scrollbar-width:none; }
+.toolbar::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--frost);
+  -webkit-backdrop-filter:blur(14px) saturate(140%); backdrop-filter:blur(14px) saturate(140%); }
+.toolbar > * { flex:0 0 auto; }
+.tb { padding:2px 5px; font-size:14px; white-space:nowrap; line-height:22px; }
+.tb:hover, .tb.is-active, details[open] > summary.tb { background:var(--hover); }
+.tb.is-active { font-weight:400; }
+.listening .voice-btn { color:var(--bad); }
+.brand { font-weight:600; padding:2px 8px; white-space:nowrap; }
+.sep { width:1px; align-self:stretch; background:var(--rule); margin:4px 4px; }
+.spacer { flex:1 1 auto; }
+.toolbar input.search { width:150px; border:0; padding:2px 6px; font-size:14px; }
+details.menu { position:relative; }
+details.menu > summary { list-style:none; cursor:pointer; user-select:none; }
+details.menu > summary::-webkit-details-marker { display:none; }
+details.menu > summary::after { content:" ▾"; }
+details.menu[open] > summary::after { content:" ▴"; }
+.menu-panel { position:fixed; margin-top:3px; z-index:120; min-width:200px; display:flex; flex-direction:column;
+  padding:4px; border:1px solid var(--line); background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
+.menu-panel button, .menu-panel label { text-align:left; padding:6px 6px; font-size:14px; white-space:nowrap; display:flex; gap:8px; align-items:center; cursor:pointer; }
+.menu-panel button:hover, .menu-panel label:hover { background:var(--hover); }
+.menu-panel hr { border:0; border-top:1px solid var(--rule); width:100%; margin:4px 0; }
+.edit-on .tb#editBtn { color:var(--bg); background:var(--g-hw); font-weight:700; }
+@media (pointer:coarse) { .toolbar { min-height:44px; } .tb { line-height:36px; padding:2px 10px; } }
+
+/* ---------- page ---------- */
+main { padding:calc(28px + 40px) 0 80px; }
+/* grids run to the window edges; text keeps the page margin */
+main :is(.page-note, .edit-banner, .setup, [id=pinnedSec], .target > summary) { margin-left:var(--m); margin-right:var(--m); }
+main .sec .page-note { margin-left:0; margin-right:0; }
+.target > summary { padding-left:14px; }
+.target > summary::before { left:-4px !important; }
+.cols, .cat > summary { border-left:0 !important; }
+.cols > *:last-child { }
+.sec { border-left:0; border-right:0; margin-right:0; }
+.two > .sec + .sec, .two > div + .sec { border-left:1px solid var(--line); }
+.step { border-left:0; }
+.step + .step { border-left:1px solid var(--line); }
+@media (max-width:760px) {
+  :root { --m:12px; }
+  .toolbar { flex-wrap:wrap; overflow:visible; }
+  .toolbar .spacer, .toolbar .sep { display:none; }
+  .toolbar input.search { flex:1 1 120px; }
+  main { padding-top:calc(96px + var(--m)); }
+}
+.no-token .toolbar [data-page], .no-token .toolbar details.menu, .no-token .toolbar .search, .no-token #editBtn { display:none; }
+.page-note { color:var(--mute); font-size:14px; margin:0 0 20px; max-width:70ch; }
+.edit-banner { display:none; margin:0 0 20px; padding:8px 0; border-top:1px solid var(--g-hw); border-bottom:1px solid var(--g-hw); color:var(--g-hw); font-size:14px; }
+.edit-on .edit-banner { display:block; }
+.edit-banner p { margin:0 0 4px; }
+.edit-banner .act { color:var(--ink); }
+.empty { color:var(--mute); padding:10px 0; display:block; }
+
+/* collapsible headings, markdown style: a caret in the margin, click the title */
+details.fold > summary { list-style:none; cursor:pointer; position:relative; }
+details.fold > summary::-webkit-details-marker { display:none; }
+details.fold > summary::before { content:"›"; position:absolute; left:-18px; top:0; width:14px; color:var(--mute);
+  transition:transform .18s ease-out; transform-origin:40% 55%; font-weight:400; }
+details.fold[open] > summary::before { transform:rotate(90deg); }
+details.fold > summary:hover::before { color:var(--ink); }
+.h1 { font-size:22px; font-weight:700; margin:0; padding:6px 0; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+.h1 .meta { font-size:14px; font-weight:400; color:var(--mute); }
+.target { margin:0 0 36px; padding-top:8px; }
+.target.offline .cols { opacity:.38; filter:grayscale(1); }
+.target > summary { margin-bottom:10px; }
+.target.offline .cols .ctl :is(.word,.tog,.menu-w,.track) { pointer-events:none; }
+
+/* ---------- grid: cells share one 1 px ink line, as the catalogue's split panels ---------- */
+.cols { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); border-top:1px solid var(--line); border-left:1px solid var(--line); }
+.density-compact .cols { grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); }
+.cols > * { border-right:1px solid var(--line); border-bottom:1px solid var(--line); min-width:0; }
+.cols > .empty { padding:10px 14px; grid-column:1 / -1; }
+
+/* a category: one family of components, folded as a whole (catalogue tab header: 28 px, 12 px text) */
+.cat { margin:0 0 16px; }
+.cat > summary { display:flex; align-items:center; gap:8px; height:28px; padding:0 8px 0 5px; border:1px solid var(--line); border-bottom:0; font-size:12px; }
+.cat:not([open]) > summary { border-bottom:1px solid var(--line); }
+.cat > summary .sw { width:10px; height:10px; background:var(--g); flex:0 0 auto; }
+.cat > summary .n { margin-left:auto; color:var(--mute); }
+
+/* every fold arrow that sits inside a header: in the flow, not in the margin */
+:is(.cat, .comp details, .sec) > summary::before { position:static; display:inline-block; width:12px; flex:0 0 12px; text-align:center; color:inherit; opacity:.7; }
+
+/* a component cell: its label is a solid block in the group colour, like the catalogue's node labels.
+   Label text is black where black reads on the colour, white only where it does not (indigo by day). */
+.comp { position:relative; background:var(--node); --gt:#000; }
+.theme-day .comp[data-group=spatial] { --gt:#fff; }
+.comp[data-group=plain] { --g:var(--g-plain); }
+.comp > details > summary { display:flex; align-items:center; gap:8px; min-height:32px; padding:4px 10px 4px 6px;
+  background:var(--g); color:var(--gt); font-size:15px; font-weight:400; line-height:1.2; }
+.comp > details > summary .t { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.comp > details > summary .addr { font-size:12px; opacity:0; transition:opacity .18s; white-space:nowrap; }
+.comp:hover > details > summary .addr, .edit-on .comp > details > summary .addr { opacity:.75; }
+/* rows run edge to edge; the text keeps a 14 px margin; a slider line runs the full width, edge = min and max */
+.comp .body { padding:0; }
+.comp .ctl { padding:0 14px; }
+.comp .ctl:last-child { border-bottom:0; }
+.comp .slider .track { margin:0 -14px; }
+.comp .ctl .ack { right:14px; }
+.edit-on .comp .ctl { padding-right:40px; }
+.edit-on .comp .ctl .del { right:4px; }
+.comp .word.edit-only { padding:8px 14px; }
+.density-compact .comp .ctl { padding:0 10px; }
+.density-compact .comp .slider .track { margin:0 -10px; }
+.handle { display:none; cursor:grab; color:var(--mute); margin-right:6px; }
+.edit-on .handle { display:inline; }
+.comp.dragging { opacity:.4; }
+.comp.drop-before { box-shadow:inset 3px 0 0 var(--g-hw); }
+.edit-only { display:none !important; }
+.edit-on .edit-only { display:flex !important; }
+.groupset { align-items:center; gap:10px; font-size:12px; color:var(--mute); border-bottom:1px solid var(--rule); padding:2px 14px 4px; }
+.groupset select { font-size:12px; padding:2px 0; flex:1; }
+
+/* ---------- controls ---------- */
+.ctl { position:relative; display:flex; align-items:center; gap:10px; min-height:40px; border-bottom:1px solid var(--rule); }
+
+.density-compact .ctl { min-height:30px; font-size:14px; }
+.ctl:last-of-type { border-bottom:0; }
+.ctl .lab { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ctl .val { color:var(--mute); font-size:14px; }
+.ctl.text-row .lab { flex:0 0 auto; }
+.ctl .txt { flex:1 1 auto; text-align:right; color:var(--ctl); padding:6px 0; }
+.ctl .del { display:none; position:absolute; right:-6px; top:4px; width:32px; height:32px; color:var(--mute); font-size:18px; }
+.edit-on .ctl .del { display:block; }
+.edit-on .ctl { padding-right:28px; }
+.edit-on .ctl .del:hover { color:var(--bad); }
+.ctl :is(.val,.txt,.word,.menu-w button.on,.tog .lab) { transition:color .25s ease-out; }
+.ctl.sent :is(.val,.txt,.word,.menu-w button.on,.tog .lab) { color:var(--ok) !important; transition:none; }
+.ctl.sent .track :is(.fill,.knob) { background:var(--ok); }
+.ctl.failed :is(.val,.txt,.word,.menu-w button.on,.tog .lab) { color:var(--bad) !important; }
+.ctl .ack { display:none; position:absolute; right:0; top:2px; font-size:11px; color:var(--mute); opacity:0; transition:opacity .18s; pointer-events:none; }
+.ctl .ack.show { opacity:1; }
+.ctl .ack.bad { color:var(--bad); }
+.edit-on .ctl .ack { display:none; }
+.edit-on #targets .ctl :is(.word,.tog,.menu-w,.track) { pointer-events:none; }
+.edit-on #targets .ctl .wordwrap .pin { pointer-events:auto; }
+
+/* pulses: a row of words, blue, bold while pressed */
+.words { display:flex; flex-wrap:wrap; gap:0 18px; flex:1 1 auto; }
+.wordwrap { display:inline-flex; align-items:baseline; gap:4px; }
+.word { color:var(--ctl); padding:8px 0; min-height:40px; text-align:left; }
+.density-compact .word { min-height:30px; padding:4px 0; }
+.word:hover { font-weight:700; }
+.word.hit { font-weight:700; color:var(--ink); }
+.word.fail { color:var(--bad); }
+.pin { display:none; color:var(--mute); font-size:13px; padding:0 2px; }
+.edit-on .pin { display:inline; }
+.pin.on { color:var(--g-hw); }
+/* toggle: a dot that fills */
+.tog { display:flex; align-items:center; gap:10px; min-height:40px; flex:1 1 auto; text-align:left; }
+.tog .dot { width:11px; height:11px; border-radius:50%; border:1px solid var(--ctl); flex:0 0 auto; transition:background .18s; }
+.tog.on .dot { background:var(--ctl); }
+.tog.on .lab { font-weight:700; }
+/* menu: plain words, the chosen one bold and blue */
+.menu-w { display:flex; flex-wrap:wrap; gap:0 14px; }
+.menu-w button { color:var(--mute); padding:8px 0; }
+.menu-w button.on { color:var(--ctl); font-weight:700; }
+.ctl.menu-row { flex-wrap:wrap; gap:0 14px; }
+.ctl.menu-row .menu-w { margin-left:auto; justify-content:flex-end; }
+/* slider: a fine line, blue up to the value; generous hit area; double-click = default */
+.slider { flex-direction:column; align-items:stretch; gap:0; padding:6px 0 4px; }
+.slider .row { display:flex; justify-content:space-between; gap:10px; }
+.track { position:relative; height:26px; cursor:ew-resize; touch-action:none; }
+.track::before { content:""; position:absolute; left:0; right:0; top:12px; height:1px; background:var(--rule); }
+.track .fill { position:absolute; left:0; top:12px; height:2px; margin-top:-0.5px; background:var(--ctl); }
+.track .knob { position:absolute; top:7px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:var(--ctl); }
+.track .def { position:absolute; top:9px; width:1px; height:8px; background:var(--mute); }
+/* readouts from TD: grey, never blue; a bar for values from 0 to 1 */
+.readout .val { color:var(--ink); }
+/* a parameter TD made from this page and nobody has wired up yet: red, black text, until it is linked in TD */
+/* a parameter made from this page: its name is marked like a highlighter, red while nothing in TD uses it,
+   blue once something does (a bind inside the COMP, or an expression anywhere reading it) */
+.ctl.off { opacity:.35; }
+.ctl.unlinked .lab, .word.unlinked { background:var(--bad); color:#000; padding:1px 4px; }
+.ctl.ref .lab, .word.ref { background:var(--ctl); color:var(--bg); padding:1px 4px; }
+.ctl:is(.unlinked,.ref) .lab { flex:0 1 auto; margin-right:auto; }
+.make-note { font-size:14px; margin:0 0 8px; }
+.list-items .li-row { display:flex; align-items:center; gap:8px; }
+.list-items .li-n { width:18px; font-size:12px; color:var(--mute); }
+.list-items .li-row input { flex:1; }
+.list-items .li-x { width:28px; height:28px; color:var(--mute); }
+.list-items .li-x:hover { color:var(--bad); }
+.list-items > .act { align-self:flex-start; }
+.about-line { font-size:11px; color:var(--mute); padding:8px 14px 10px; border-top:1px solid var(--rule); }
+.about-line .desc { font-size:13px; line-height:1.4; margin-bottom:4px; }
+.bar { position:relative; flex:0 0 45%; height:12px; }
+.bar::before { content:""; position:absolute; left:0; right:0; top:6px; height:1px; background:var(--rule); }
+.bar span { position:absolute; left:0; top:4px; height:5px; background:var(--mute); }
+
+/* pinned phrases strip */
+.pinned { display:flex; flex-wrap:wrap; gap:0 22px; margin:4px 0 0; }
+.pinned .word { font-size:18px; }
+
+/* ---------- build page ---------- */
+.flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:0; align-items:stretch; padding:0 1px 1px 0; }
+.step { border:1px solid var(--line); background:var(--node); padding:0 14px 16px; margin:0 -1px -1px 0; }
+.step h3 .chosen { margin-left:auto; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.step h3 { display:flex; align-items:center; gap:8px; height:28px; margin:0 -14px 10px; padding:0 8px; border-bottom:1px solid var(--line); font-size:12px; font-weight:400; color:var(--mute); }
+.step h3 b { color:var(--ink); font-weight:500; }
+.step.is-current h3 b { color:var(--ctl); }
+.step.locked { opacity:.35; pointer-events:none; }
+.pick { display:flex; flex-direction:column; }
+.pick button { text-align:left; padding:8px 0; border-bottom:1px solid var(--rule); display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
+.pick button .t { color:var(--mute); font-size:12px; }
+.pick button.on { color:var(--ctl); font-weight:700; }
+.pick button.on .t { font-weight:400; }
+.pick .gdot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--g); margin-right:8px; }
+.typein { display:flex; gap:12px; align-items:flex-end; margin-top:4px; }
+.typein input { flex:1; }
+.field { display:flex; flex-direction:column; margin:0 0 10px; }
+.field span { font-size:12px; color:var(--mute); }
+.field-row { display:flex; flex-wrap:wrap; gap:0 16px; }
+.field-row .field { flex:1 1 70px; min-width:0; }
+.field input { width:100%; }
+.preview-box { border:1px dashed var(--line); border-radius:3px; padding:6px 12px; margin:6px 0 12px; }
+.gcap { display:flex; justify-content:space-between; font-size:12px; color:var(--mute); margin-bottom:6px; }
+.actions { display:flex; gap:24px; flex-wrap:wrap; }
+.act { color:var(--ctl); font-weight:700; padding:10px 0; min-height:44px; }
+.act.main { color:var(--ctl); text-decoration:underline; text-underline-offset:3px; }
+.act[disabled] { color:var(--mute); font-weight:400; cursor:default; }
+
+/* ---------- lists (notes, hub) ---------- */
+.list > div { padding:10px 0; border-bottom:1px solid var(--rule); }
+.list > div:last-child { border-bottom:0; }
+.list time { display:block; font-size:12px; color:var(--mute); }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:0; }
+.sec { margin:0 -1px -1px 0; padding:0 14px 14px; border:1px solid var(--line); background:var(--node); }
+.sec:not([open]) { padding-bottom:0; }
+.sec > summary { display:flex; align-items:center; gap:8px; height:28px; margin:0 -14px 10px; padding:0 8px 0 5px; border-bottom:1px solid var(--line); font-size:12px; font-weight:400; color:var(--ink); }
+.sec:not([open]) > summary { border-bottom:0; margin-bottom:0; }
+.two { align-items:stretch; }
+table { border-collapse:collapse; width:100%; font-size:14px; }
+td,th { text-align:left; padding:8px 12px 8px 0; border-bottom:1px solid var(--rule); font-weight:400; }
+th { color:var(--mute); font-size:12px; }
+.ldot { display:inline-block; width:9px; height:9px; border-radius:50%; border:1px solid var(--bad); margin-right:8px; }
+.ldot.on { background:var(--ok); border-color:var(--ok); }
+.log { max-height:420px; overflow:auto; }
+.log div { padding:3px 0; border-bottom:1px solid var(--rule); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.log .out { color:var(--ctl); } .log .in { color:var(--mute); } .log .err { color:var(--bad); }
+.setup { max-width:640px; }
+.map { overflow-x:auto; padding:4px 0 10px; }
+.map svg { display:block; font:12px Arial, Helvetica, sans-serif; }
+.map .m-room { fill:var(--node); stroke:var(--line); stroke-width:1; }
+.map .m-room.here { stroke-width:2; }
+.map .m-head { fill:var(--hover); stroke:var(--line); }
+.map .m-head.lab { fill:var(--ink); }
+.map .m-title { fill:var(--ink); }
+.map .m-head.lab + .m-title { fill:var(--bg); }
+.map .m-foot { fill:var(--mute); font-size:11px; }
+.map .m-pc { fill:var(--g-hw); stroke:var(--line); }
+.map .m-pc.shared { fill:var(--g-hw); stroke-width:2; }
+.map .m-pct { fill:#000; font-size:13px; }
+.map-keys { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:4px 20px; font-size:13px; color:var(--mute); }
+.map-keys b { color:var(--ink); font-weight:400; display:block; }
+.qr { width:220px; background:#fff; margin:8px 0; }
+.qr svg { display:block; width:100%; height:auto; }
+.room-new { margin-top:12px; }
+.room-new input { width:100%; }
+.rooms-form { display:flex; gap:8px 24px; flex-wrap:wrap; align-items:flex-end; margin-top:8px; }
+.rooms-form input { flex:1 1 200px; }
+.setup .row { display:flex; gap:8px 24px; flex-wrap:wrap; align-items:flex-end; }
+.setup input { flex:1 1 200px; min-height:44px; }
+
+#toast { position:fixed; left:50%; bottom:max(20px,env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:200;
+  border:1px solid var(--line); background:var(--frost); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+  padding:10px 14px; font-size:14px; opacity:0; transition:opacity .18s ease-out; pointer-events:none; max-width:92vw; }
+#toast.show { opacity:1; }
+#tip { position:fixed; z-index:210; max-width:320px; padding:6px 8px; font-size:12px; line-height:1.4; border:1px solid var(--line);
+  background:color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); opacity:0; pointer-events:none; transition:opacity .12s ease-out; }
+#tip.show { opacity:1; }
+@media (pointer:coarse) { .toolbar::before, .menu-panel, #toast { -webkit-backdrop-filter:none; backdrop-filter:none; } .toolbar::before, .menu-panel, #toast { background:var(--bg); } }
+/* no scroll bars anywhere (scrolling still works: wheel, touch, keys) */
+html, body, .log, .map, .toolbar, .menu-panel { scrollbar-width:none; }
+::-webkit-scrollbar { display:none; width:0; height:0; }
+/* content fades lightly over the last 28 px before it goes under the bottom edge of the window */
+body::after { content:""; position:fixed; left:0; right:0; bottom:0; height:calc(28px + env(safe-area-inset-bottom)); z-index:90;
+  pointer-events:none; background:linear-gradient(to bottom, transparent, var(--bg) 85%); opacity:.85; }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+.typein.chosen input { font-weight:700; border-bottom:2px solid var(--ink); }
+
+/* ---------- Ideas page (prototype only) ---------- */
+.ideas-intro { margin:0 var(--m) 16px; max-width:80ch; }
+.ideas-intro p { margin:0 0 8px; color:var(--mute); font-size:14px; }
+.ideas-intro .legend { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:12px; color:var(--mute); }
+.ideas-intro .legend span::before { content:""; display:inline-block; width:10px; height:10px; margin-right:6px; background:var(--g); vertical-align:-1px; }
+.idea { --gt:#000; background:var(--node); display:flex; flex-direction:column; }
+.theme-day .idea[data-group=spatial] { --gt:#fff; }
+.idea > h4 { margin:0; display:flex; align-items:center; gap:8px; min-height:32px; padding:4px 10px; background:var(--g); color:var(--gt); font-size:15px; font-weight:400; }
+.idea > h4 .k { margin-left:auto; font-size:11px; opacity:.75; white-space:nowrap; }
+.idea .mock { border-bottom:1px solid var(--rule); min-height:120px; position:relative; overflow:hidden; }
+.idea .txt { padding:10px 14px 4px; font-size:14px; line-height:1.45; }
+.idea .txt p { margin:0 0 8px; }
+.idea .meta { margin-top:auto; padding:6px 14px 10px; font-size:11px; color:var(--mute); border-top:1px solid var(--rule); }
+.idea .meta b { color:var(--ink); font-weight:400; }
+.done-list { margin:0 var(--m) 24px; columns:320px; column-gap:32px; font-size:14px; }
+.done-list div { break-inside:avoid; padding:4px 0; border-bottom:1px solid var(--rule); }
+.done-list div::before { content:"✓ "; color:var(--ok); }
+.ideas-h { margin:24px var(--m) 8px; font-size:12px; color:var(--mute); }
+
+/* mockups */
+.m-stage { background:#000; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:12px; min-height:180px; }
+.m-stage .now { font-size:12px; opacity:.7; }
+.m-stage .go { width:120px; height:120px; border-radius:50%; background:#00c853; color:#000; font-size:34px; font-weight:700; display:flex; align-items:center; justify-content:center; cursor:pointer; user-select:none; }
+.m-stage .go:active { transform:scale(.96); }
+.m-stage .next { font-size:13px; }
+.m-stage .pb { position:absolute; left:0; right:0; bottom:0; height:26px; background:#ff1744; color:#000; font-size:12px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.m-xy { height:180px; cursor:crosshair; touch-action:none; background:
+  linear-gradient(var(--rule) 1px, transparent 1px) 0 0/25% 25%, linear-gradient(90deg, var(--rule) 1px, transparent 1px) 0 0/25% 25%; }
+.m-xy .dot { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; background:var(--ctl); }
+.m-xy .rd { position:absolute; right:8px; bottom:6px; font-size:11px; color:var(--mute); font-variant-numeric:tabular-nums; }
+.m-tl { height:120px; padding:14px; }
+.m-tl .lane { position:relative; height:44px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin-top:22px; }
+.m-tl .cue { position:absolute; top:0; bottom:0; border-left:2px solid var(--g-audio); padding-left:4px; font-size:11px; white-space:nowrap; }
+.m-tl .ph { position:absolute; top:-8px; bottom:-8px; width:1px; background:var(--bad); }
+.m-tl .t { position:absolute; top:-20px; font-size:10px; color:var(--mute); }
+.m-spark { height:120px; padding:10px 14px; }
+.m-spark svg { width:100%; height:80px; display:block; }
+.m-spark .v { font-size:12px; color:var(--mute); display:flex; justify-content:space-between; }
+.m-room { height:200px; }
+.m-room svg { width:100%; height:100%; display:block; }
+.m-layers { padding:10px 14px; min-height:150px; }
+.m-layers .seg { display:flex; border:1px solid var(--line); margin-bottom:8px; }
+.m-layers .seg button { flex:1; padding:4px; font-size:12px; }
+.m-layers .seg button.on { background:var(--ink); color:var(--bg); }
+.m-layers .lv { font-size:13px; color:var(--mute); }
+.m-layers .lv b { color:var(--ink); font-weight:400; }
+.m-thumb { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line); height:140px; }
+.m-thumb div { position:relative; background:#111; }
+.m-thumb span { position:absolute; left:6px; bottom:4px; font-size:11px; color:#fff; text-shadow:0 0 3px #000; }
+.m-thumb canvas { width:100%; height:100%; display:block; }
+.m-pres { padding:12px 14px; font-size:13px; min-height:120px; }
+.m-pres .who { display:flex; align-items:center; gap:8px; padding:3px 0; }
+.m-pres .av { width:18px; height:18px; border-radius:50%; background:var(--c); color:#000; font-size:10px; display:flex; align-items:center; justify-content:center; }
+.m-pres .slider-mock { position:relative; height:26px; margin-top:8px; }
+.m-pres .slider-mock::before { content:""; position:absolute; left:0; right:0; top:12px; height:1px; background:var(--rule); }
+.m-pres .slider-mock .k { position:absolute; top:7px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:#ff9100; transition:left .4s; }
+.m-pres .slider-mock .tag { position:absolute; top:-6px; font-size:10px; background:#ff9100; color:#000; padding:0 3px; transform:translateX(-50%); transition:left .4s; }
+.m-meter { display:flex; align-items:flex-end; gap:3px; height:120px; padding:10px 14px; }
+.m-meter i { flex:1; background:var(--g-audio); transition:height .12s; }
+.m-say { padding:12px 14px; font-size:13px; min-height:120px; }
+.m-say .bubble { border:1px solid var(--line); padding:4px 8px; margin:4px 0; display:inline-block; }
+.m-say .bubble.td { margin-left:24px; background:var(--hover); }
+.m-stage { padding-bottom:36px !important; min-height:200px !important; }
+</style>
+</head>
+<body class="no-token">
+<nav class="toolbar" aria-label="Talk to me">
+  <span class="brand">Talk to me</span>
+  <span class="sep"></span>
+  <button class="tb is-active" data-page="live">Live</button>
+  <button class="tb" data-page="build">New control</button>
+  <button class="tb" data-page="notes">Say &amp; notes</button>
+  <button class="tb" data-page="hub">Hub</button><button class="tb" data-page="ideas" style="color:var(--g-audio)">Ideas</button>
+  <span class="sep"></span>
+  <details class="menu"><summary class="tb">Folding</summary><div class="menu-panel">
+    <button data-fold="open">Expand all</button>
+    <button data-fold="close">Collapse all</button>
+    <button data-fold="targets">Titles only</button>
+    <hr>
+    <button id="densityBtn">Compact controls</button>
+  </div></details>
+  <details class="menu"><summary class="tb">Groups</summary><div class="menu-panel" id="groupFilter"></div></details>
+  <input class="search" id="search" placeholder="Search controls" autocomplete="off" spellcheck="false">
+  <span class="spacer"></span>
+  <button class="tb" id="editBtn" title="Arrange sections, set group colours, remove controls; nothing is sent while editing">Edit</button>
+  <button class="tb voice-btn" title="Voice: speak a phrase in this browser, no Siri needed">Voice</button>
+  <button class="tb" id="themeBtn">Day</button>
+  <details class="menu" id="roomMenu"><summary class="tb" id="roomTb" title="Room: who you share targets, phrases and controls with">lab</summary><div class="menu-panel" id="roomList"></div></details>
+  <span class="tb" id="hubState"><span class="ldot"></span>not set up</span>
+</nav>
+
+<main>
+  <!-- ================= SETUP ================= -->
+  <section data-view="setup" class="setup" hidden>
+    <p class="page-note">Connect this device to the hub once. The token (or a room's key) stays in this browser only; it is never part of the page. A join link from the lab fills this in for you.</p>
+    <div class="row">
+      <input id="hubUrl" placeholder="Hub address" autocomplete="off" spellcheck="false">
+      <input id="roomName" placeholder="Room (empty: lab)" autocomplete="off" spellcheck="false">
+      <input id="token" type="password" placeholder="Hub token or room key" autocomplete="off">
+      <button class="act main" id="saveSetup">Connect</button>
+    </div>
+  </section>
+
+  <!-- ================= LIVE ================= -->
+  <section data-view="live" hidden>
+    <div class="edit-banner"><p>Editing: drag a section by ⋮⋮ to move it, pick its group colour, ☆ pins a phrase, × removes a control (you are asked first), “+ control” starts a new one there. Nothing is sent while editing. Click Done to finish.</p>
+      <div class="actions"><button class="act" id="resetValues" type="button">Reset values to defaults</button><button class="act" id="resetAdded" type="button">Remove all added controls</button></div></div>
+    <details class="fold target" open data-fold-id="pinned" id="pinnedSec">
+      <summary class="h1">Pinned <span class="meta">saved phrases, also spoken or typed under Say</span></summary>
+      <div class="pinned" id="pinned"></div>
+    </details>
+    <div id="targets"><span class="empty">Loading…</span></div>
+  </section>
+
+  <!-- ================= BUILD ================= -->
+  <section data-view="build" hidden>
+    <p class="page-note">A new control in five steps. Pick what the hub already knows, or type a new name. The address is the COMP's Talk to me Address in TD plus the parameter name. Try the control before it goes to Live.</p>
+    <div class="flow" id="flow"></div>
+  </section>
+
+  <!-- ================= NOTES ================= -->
+  <section data-view="notes" hidden>
+    <div class="two">
+      <div>
+        <details class="fold sec" open><summary title="Type or speak a phrase: a saved phrase runs its command, “status” reports, anything else becomes a note.">Say something</summary>
+          <form id="sayForm" style="display:flex;gap:20px;align-items:flex-end">
+            <input id="sayText" style="flex:1" placeholder="e.g. start, or status" autocomplete="off">
+            <button class="act">Send</button>
+            <button class="act voice-btn" type="button">Voice</button>
+          </form>
+          <p class="page-note" style="margin-top:10px">A saved phrase runs its command, “status” reports every target, anything else becomes a note. The same works by voice.</p>
+        </details>
+        <details class="fold sec" open><summary title="Phrases saved on the hub: every device and voice can run them.">Phrases</summary><div class="list" id="phrases"></div></details>
+      </div>
+      <details class="fold sec" open><summary title="Anything said or typed that was not a phrase, kept on the hub.">Notes</summary><div class="list" id="notes"></div></details>
+    </div>
+  </section>
+
+  <!-- ================= HUB ================= -->
+  <section data-view="hub" hidden>
+    <details class="fold sec" open id="mapSec"><summary title="Rooms, the computers in them, and which key goes where.">Map</summary>
+      <div class="map" id="map"></div>
+      <div class="map-keys">
+        <div><b>Room</b> where you work. Only what is inside one room sees each other. The lab is the shared room; a student room stands apart.</div>
+        <div><b>Computer</b> a TD project. It joins a room with one talk_to_me per room; in two rooms it sits across both.</div>
+        <div><b>Key</b> who may come in. A browser keeps its key itself. TD reads it from a file beside the .toe: <span class="mono">.talk_to_me_key</span> for the lab, <span class="mono">.talk_to_me_key.&lt;room&gt;</span> for a room.</div>
+      </div>
+    </details>
+    <details class="fold sec" open><summary title="Every TD computer the hub knows in this room, and what it last ran.">Targets</summary>
+      <table><thead><tr><th>Target</th><th>Connection</th><th>Components</th><th>Last ran</th><th>When</th></tr></thead><tbody id="hubTable"></tbody></table>
+    </details>
+    <details class="fold sec" open id="keysSec" hidden><summary title="Who may come in: one key per person or device." id="keysTitle">Keys</summary>
+      <p class="page-note" id="keysNote"></p>
+      <div class="list" id="keysList"></div>
+      <form class="rooms-form" id="keyForm" hidden><input id="keyNew" placeholder="Who or which device, e.g. Anna's phone" autocomplete="off" spellcheck="false" maxlength="40"><button class="act main">Make key</button></form>
+      <div class="room-new" id="keyMade"></div>
+    </details>
+    <details class="fold sec" open id="roomsSec" hidden><summary title="Separate spaces next to the lab, each with its own key.">Rooms</summary>
+      <p class="page-note" id="roomsNote"></p>
+      <div class="list" id="roomsList"></div>
+      <form class="rooms-form" id="roomForm"><input id="roomNew" placeholder="New room, e.g. anna-ben" autocomplete="off" spellcheck="false"><button class="act main">Make room</button></form>
+      <div class="room-new" id="roomMade"></div>
+    </details>
+    <div class="two">
+      <details class="fold sec" open><summary title="What this page sent and what came back, newest first.">Messages</summary><div class="log mono" id="log"></div></details>
+      <details class="fold sec" open><summary title="What this browser keeps for itself.">This device</summary>
+        <div class="list">
+          <div><time>Hub</time><span id="hubShown"></span></div>
+          <div><time>Room</time><span id="roomShown"></span></div>
+          <div><time>Key</time>kept in this browser only · <button class="act" id="forget" style="min-height:0;padding:0">Forget this room</button></div>
+          <div><time>Layout</time>sliders, switches, order, group colours and folding are kept in this browser. Phrases live on the hub, so every device has them.</div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+
+<section data-view="ideas" hidden>
+  <div class="ideas-intro">
+    <p>Prototype only: what Talk to me could become. Everything above Ideas is the real page as of 15 Dec, running on sample data from research.toe. Below: suggestions, grouped by colour, each with what it would take. The mockups react; nothing is sent.</p>
+    <div class="legend">
+      <span style="--g:var(--g-audio)">Performing</span><span style="--g:var(--g-360)">Seeing what TD does</span>
+      <span style="--g:var(--g-spatial)">Space</span><span style="--g:var(--g-sensing)">New ways in</span>
+      <span style="--g:var(--g-hw)">Voice</span><span style="--g:var(--g-calc)">Working together</span>
+      <span style="--g:var(--g-video)">Memory and data</span><span style="--g:var(--g-plain)">Sturdiness</span>
+    </div>
+  </div>
+
+  <div class="ideas-h">Since the last prototype (14 Dec), built and live</div>
+  <div class="done-list">
+    <div>Catalogue look: grid, colour labels, categories per family that fold</div>
+    <div>Live line: sliders move smoothly on every open page and in TD</div>
+    <div>Keys per person, rooms per student group, admin can reset</div>
+    <div>Hub › Map of rooms and computers; one talk_to_me per room</div>
+    <div>Voice in the browser, without Siri</div>
+    <div>Create parameters from the page; red until used, blue once used</div>
+    <div>Remove them again; reset values; ask before deleting</div>
+    <div>Descriptions and hints from TD on every component and setting</div>
+    <div>Live performance family: timer, blackout, crossfade, LFO/ramp, text, cue list, media, panic, status</div>
+    <div>Cue list from the live state (“save cue”), panic by tags</div>
+  </div>
+
+  <div class="ideas-h">Ideas</div>
+  <div class="cols ideas">
+
+    <div class="idea" data-group="audio" style="--g:var(--g-audio)">
+      <h4>Stage mode <span class="k">S · page</span></h4>
+      <div class="mock m-stage" id="mStage"><div class="now">Cue 2 · To B</div><div class="go" id="mGo">GO</div><div class="next">next: <b>3 · Title</b></div><div class="pb" id="mPanic">PANIC</div></div>
+      <div class="txt"><p>One full-screen view for the person running the show from a phone: a huge GO, the current and next cue, and a panic strip. Nothing else to mis-tap. Locks the screen awake.</p></div>
+      <div class="meta">needs <b>page only</b> (cue_list already reports Cue, Count, Current)</div>
+    </div>
+
+    <div class="idea" data-group="audio" style="--g:var(--g-audio)">
+      <h4>Cue timeline <span class="k">M · page + TD</span></h4>
+      <div class="mock m-tl"><div class="lane" id="mLane"></div></div>
+      <div class="txt"><p>The cue list as a strip in time: cues as markers, a playhead, drag a cue to retime it, double-click to rename. Cues with a time run themselves (“auto-follow”), the rest wait for GO.</p></div>
+      <div class="meta">needs a <b>time</b> column in cue_list and a timer; the strip is page work</div>
+    </div>
+
+    <div class="idea" data-group="360" style="--g:var(--g-360)">
+      <h4>Thumbnails from TD <span class="k">M · TD + hub</span></h4>
+      <div class="mock m-thumb"><div><canvas id="mThA"></canvas><span>crossfade · A</span></div><div><canvas id="mThB"></canvas><span>text_to_screen</span></div></div>
+      <div class="txt"><p>A small picture per component on the page, so you see what you change. TD sends a 160 px JPEG of a component's viewer a few times a second, only while a page has it unfolded.</p></div>
+      <div class="meta">needs a <b>preview TOP</b> per COMP (the new viewers fit), base64 over the live line; bandwidth cap per room</div>
+    </div>
+
+    <div class="idea" data-group="360" style="--g:var(--g-360)">
+      <h4>History lines <span class="k">S · page</span></h4>
+      <div class="mock m-spark"><div class="v"><span>FPS · last 60 s</span><span id="mSpV">60</span></div><svg viewBox="0 0 300 80" preserveAspectRatio="none"><polyline id="mSp" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>
+      <div class="txt"><p>Readouts (FPS, dropped frames, GPU memory, uptime) as a small line of the last minute, not one number. A dip shows when it happened, not just that it did.</p></div>
+      <div class="meta">needs <b>page only</b>: the values already arrive every 2 s</div>
+    </div>
+
+    <div class="idea" data-group="360" style="--g:var(--g-360)">
+      <h4>Meters <span class="k">S · TD + page</span></h4>
+      <div class="mock m-meter" id="mMeter"></div>
+      <div class="txt"><p>audio_analysis in Live: its bands as meters, so a performer sees the sound driving the picture. Same idea for any CHOP: a component can publish a few channels as bars.</p></div>
+      <div class="meta">needs talk_to_me to send <b>CHOP channels</b> (throttled), page draws bars</div>
+    </div>
+
+    <div class="idea" data-group="spatial" style="--g:var(--g-spatial)">
+      <h4>Room plan <span class="k">L · page + TD</span></h4>
+      <div class="mock m-room"><svg id="mRoom" viewBox="0 0 300 200"></svg></div>
+      <div class="txt"><p>The lab seen from above: walls, projection surfaces, speakers, and the live positions from sensing. Drag a virtual object or a sound source on the plan and it moves in TD. Spatial computing on a phone.</p></div>
+      <div class="meta">needs the <b>lab frame</b> (path_recorder, lab_simulator room) as data; XYZ parameters as a 2D drag</div>
+    </div>
+
+    <div class="idea" data-group="sensing" style="--g:var(--g-sensing)">
+      <h4>XY pad <span class="k">S · page</span></h4>
+      <div class="mock m-xy" id="mXY"><div class="dot" id="mXYd" style="left:50%;top:50%"></div><div class="rd" id="mXYr">x 0.50 · y 0.50</div></div>
+      <div class="txt"><p>Two settings on one surface: pan and tilt, position X and Y, A/B mix and blur. Any XY or two-number parameter in TD gets a pad instead of two sliders.</p></div>
+      <div class="meta">needs <b>page</b>, and TD to report XY tuplets (now skipped)</div>
+    </div>
+
+    <div class="idea" data-group="sensing" style="--g:var(--g-sensing)">
+      <h4>Phone as sensor <span class="k">M · page</span></h4>
+      <div class="txt"><p>Tilt the phone to drive a slider: the phone's motion sensors (tilt, shake, compass) become controls. A shake triggers a pulse; tilt drives Mix. Works in Safari after one permission tap.</p>
+      <p>Also <b>MIDI in the browser</b>: plug a fader box into the laptop, map its knobs to controls on the page, no MIDI setup in TD.</p></div>
+      <div class="meta">needs <b>page only</b> (DeviceMotion, Web MIDI in Chrome/Edge)</div>
+    </div>
+
+    <div class="idea" data-group="hw" style="--g:var(--g-hw)">
+      <h4>Voice that answers <span class="k">S · page</span></h4>
+      <div class="mock m-say"><div class="bubble">“save cue opening”</div><br><div class="bubble td">Cue 5 saved: opening.</div><br><div class="bubble">“go”</div><br><div class="bubble td">Cue 6 · Title.</div></div>
+      <div class="txt"><p>Spoken feedback (the browser's own speech), a name in the phrase (“save cue <i>opening</i>” fills New cue name), and Dutch as a second language. A push-to-talk key for noisy rooms.</p></div>
+      <div class="meta">needs <b>page</b>; phrases with a free word at the end need a small hub change</div>
+    </div>
+
+    <div class="idea" data-group="calc" style="--g:var(--g-calc)">
+      <h4>Who is here <span class="k">M · hub + page</span></h4>
+      <div class="mock m-pres"><div class="who"><span class="av" style="--c:#ff9100">A</span>Anna's phone · Live</div><div class="who"><span class="av" style="--c:#00e5ff">B</span>Ben's laptop · New control</div><div class="who"><span class="av" style="--c:#00ff00">J</span>you</div>
+        <div class="slider-mock"><span class="k" id="mPk" style="left:30%"></span><span class="tag" id="mPt" style="left:30%">Anna</span></div></div>
+      <div class="txt"><p>See who else has the page open, and whose finger is on a slider right now. While someone drags, the control is theirs for a second: no two people fighting the same fader.</p></div>
+      <div class="meta">needs the hub to share <b>presence</b> (keys already have names)</div>
+    </div>
+
+    <div class="idea" data-group="calc" style="--g:var(--g-calc)">
+      <h4>Layers <span class="k">M · page</span></h4>
+      <div class="mock m-layers"><div class="seg" id="mSeg"><button class="on">Perform</button><button>Operate</button><button>Build</button></div><div class="lv" id="mLv"></div></div>
+      <div class="txt"><p>One page, three depths. <b>Perform</b>: only pinned controls and stage mode. <b>Operate</b>: Live as now. <b>Build</b>: New control, Edit, Hub. A room or key can be locked to a layer, so a visitor's phone only ever shows Perform.</p></div>
+      <div class="meta">needs <b>page</b>; locking per key needs the hub</div>
+    </div>
+
+    <div class="idea" data-group="video" style="--g:var(--g-video)">
+      <h4>Record and replay <span class="k">M · hub + TD</span></h4>
+      <div class="txt"><p>Every value sent during a rehearsal, with its time, kept as a take. Replay a take into TD to repeat a run without hands, or scrub it like a video. Export as CSV for analysis or as a cue list.</p>
+      <p>Pairs with the <b>analysis use case</b>: what was touched, when, by whom.</p></div>
+      <div class="meta">needs storage per room on the hub (Durable Object), a player in TD</div>
+    </div>
+
+    <div class="idea" data-group="video" style="--g:var(--g-video)">
+      <h4>Presets and undo <span class="k">S · page + TD</span></h4>
+      <div class="txt"><p>Snapshot one component (all its settings) under a name and recall it; cue_list does this for the whole show. Plus a page-wide undo for the last ten changes, so a slip of the finger costs nothing.</p></div>
+      <div class="meta">needs TD Create/Remove style messages: <b>snapshot</b> and <b>recall</b></div>
+    </div>
+
+    <div class="idea" data-group="plain" style="--g:var(--g-plain)">
+      <h4>Show lock and health <span class="k">S · page + hub</span></h4>
+      <div class="txt"><p><b>Show lock</b>: during a performance Edit, New control and Remove are hidden on every page in the room until the admin unlocks. <b>Health</b>: a latency dot per target (green under 100 ms), and a warning when a target stops reporting.</p></div>
+      <div class="meta">needs a room flag on the hub; ping round-trip on the live line</div>
+    </div>
+
+    <div class="idea" data-group="plain" style="--g:var(--g-plain)">
+      <h4>Workshop keys <span class="k">S · hub</span></h4>
+      <div class="txt"><p>Keys that expire (“valid until Friday 18:00”) and a QR poster per room to print, so a class can join in one scan and nothing stays open after the workshop.</p></div>
+      <div class="meta">needs an <b>expiry</b> on keys; the page already makes QR codes</div>
+    </div>
+
+    <div class="idea" data-group="plain" style="--g:var(--g-plain)">
+      <h4>Embody and release <span class="k">S · TD</span></h4>
+      <div class="txt"><p>talk_to_me in the collection release with a first-run guide in TD: a “Connect” pulse that opens the page with the right room and target filled in, and a key field that writes the key file for you.</p></div>
+      <div class="meta">needs TD only; README already describes the steps</div>
+    </div>
+
+  </div>
+</section>
+
+</main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const DEFAULT_HUB = "https://talk-to-me.alllleverwanted.workers.dev";
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const GROUP_TIPS = {
+  plain:"Components without a family colour.",
+  sensing:"Sensing: who and what is where in the room (Kinect, trackers).",
+  spatial:"Spatial logic: paths, objects and positions in the room.",
+  calc:"Calculations: positions turned into directions, distances and picture coordinates.",
+  "360":"360 video coming in.",
+  video:"Video output: walls, floor and projectors.",
+  sound:"Sound: spatial audio out.",
+  audio:"Live performance: running the show live: timer, cues, fades, blackout, panic.",
+  sim:"Simulator: try the room without being in it.",
+  hw:"Hardware and software: links to devices and other programs.",
+};
+const GROUPS = { plain:"Other", sensing:"Sensing", spatial:"Spatial logic", calc:"Calculations", "360":"360 video", video:"Video output", sound:"Sound", audio:"Live performance", sim:"Simulator", hw:"Hardware & software" };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
+// ---------------- storage: token and layout stay in this browser ----------------
+const mem = {};
+const raw = {
+  get(k) { try { return localStorage.getItem(k) ?? mem[k] ?? null; } catch { return mem[k] ?? null; } },
+  set(k, v) { mem[k] = v; try { localStorage.setItem(k, v); } catch {} },
+  del(k) { delete mem[k]; try { localStorage.removeItem(k); } catch {} },
+};
+const store = {
+  get(k, d) { try { return JSON.parse(raw.get("ttm.ui." + k)) ?? d; } catch { return d; } },
+  set(k, v) { raw.set("ttm.ui." + k, JSON.stringify(v)); },
+};
+let hub = raw.get("ttm.hub") || DEFAULT_HUB;
+// Rooms this browser knows: name -> key. The lab's key is the hub token; older pages kept it as ttm.token.
+let rooms = {};
+try { rooms = JSON.parse(raw.get("ttm.rooms") || "{}") || {}; } catch {}
+if (!rooms.lab && raw.get("ttm.token")) rooms.lab = raw.get("ttm.token");
+let room = raw.get("ttm.room") || (rooms.lab ? "lab" : Object.keys(rooms)[0]) || "lab";
+let token = rooms[room] || "";
+function saveRooms() {
+  raw.set("ttm.rooms", JSON.stringify(rooms)); raw.set("ttm.room", room);
+  if (rooms.lab) raw.set("ttm.token", rooms.lab); else raw.del("ttm.token");
+}
+const ROOM_RE = /^[a-z0-9-]{2,32}$/;
+// A join link: #join=<room>:<key>. The fragment never leaves the browser.
+(function joinFromLink() {
+  const m = location.hash.match(/^#join=([a-z0-9-]{2,32}):([0-9a-f]{32})$/i);
+  if (!m) return;
+  room = m[1].toLowerCase(); rooms[room] = m[2].toLowerCase(); token = rooms[room]; saveRooms();
+  history.replaceState(null, "", location.pathname + location.search);
+  setTimeout(() => toast(`Joined room ${room}.`), 300);
+})();
+
+// layout: local controls (slider, switch, menu, button), groups per component, order, pins, folding
+const layout = Object.assign({ controls:[], groups:{}, order:{}, pinned:[], folded:[] }, store.get("layout", {}));
+const saveLayout = () => store.set("layout", layout);
+const folded = new Set(layout.folded);
+
+// ---------------- hub data ----------------
+let live = [], states = {}, commands = [], notes = [], hubOk = null;
+// Who this key is: admin (the hub token), member (a key of its own) or room (a room's key)
+let me = { role:"room" };
+async function loadMe() {
+  if (room !== "lab") { me = { role:"room", name:room }; return; }
+  try { const r = await call("/me"); me = r.ok ? r : { role:"room" }; } catch (e) { if (e.auth) authFailed(e.message); }
+  if (currentPage() === "hub") renderHub();
+  if (currentPage() === "live") renderLive();
+}
+const isAdmin = () => me.role === "admin";
+// A member changes only what it made; the admin and anyone in a room (not lab) can change everything.
+const mayChange = (thing) => me.role !== "member" || !!(thing && thing.by && thing.by.id === me.id);
+const byName = (thing) => (thing && thing.by && thing.by.name) || "admin";
+
+async function call(path, method = "GET", body) {
+  const res = await fetch(hub.replace(/\/+$/, "") + path, {
+    method,
+    headers: { "X-Key": token, "X-Room": room, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let data;
+  try { data = await res.json(); } catch { data = { ok:false, msg:`Hub answered ${res.status}` }; }
+  if (res.status === 401) throw Object.assign(new Error(data.msg || "The hub token is wrong."), { auth:true });
+  return data;
+}
+
+// ---------------- messages log ----------------
+const log = [];
+const now = () => new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit", second:"2-digit" });
+function addLog(dir, text) { log.unshift({ dir, text, at:now() }); log.length = Math.min(log.length, 200); if (!$("[data-view=hub]").hidden) renderLog(); }
+
+function clock(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" })
+    : d.toLocaleString([], { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" });
+}
+
+// ---------------- sending ----------------
+const editing = () => document.body.classList.contains("edit-on");
+// Live line to the hub: drags go out over it about 30 times a second, TD's values come back the moment they change
+let pageWs = null, wsRetry = 0;
+const liveOpen = () => !!pageWs && pageWs.readyState === 1;
+function openLive() {
+  if (!token || (pageWs && pageWs.readyState <= 1)) return;
+  const ws = pageWs = new WebSocket(hub.replace(/^http/, "ws").replace(/\/+$/, "") + "/ws?role=page&room=" + encodeURIComponent(room) + "&key=" + encodeURIComponent(token));
+  ws.onopen = () => { wsRetry = 0; };
+  ws.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.type === "values" && m.target) { const st = states[m.target] || (states[m.target] = {}); st.values = Object.assign({}, st.values, m.values); tdSync(); }
+    else if (m.type === "state" && m.target) {
+      states[m.target] = m.state; refreshViews(true);
+      if (draft.awaiting && currentPage() === "build" && inTD(draft.target, draft.comp, draft.par)) { draft.awaiting = false; renderFlow(); }
+    }
+    else if (m.type === "inner" && m.target) { inner[m.target + " " + m.comp] = m.ops || {}; if (currentPage() === "build") renderFlow(); }
+    else if (m.type === "result") {
+      const text = m.msg || (m.ok ? "Done." : m.error || "TD said no.");
+      addLog(m.ok ? "in" : "err", `${m.ok ? "←" : "×"} ${m.target} ${text}`); toast(text);
+      if (!m.ok && draft.awaiting) { draft.awaiting = false; if (currentPage() === "build") renderFlow(); }
+    }
+    else if (m.type === "offline") toast(`${m.target} is not connected right now.`);
+  };
+  ws.onclose = () => { if (pageWs !== ws) return; pageWs = null; if (token) setTimeout(openLive, Math.min(10000, 1000 * 2 ** wsRetry++)); };
+}
+// Ask TD something (create, describe): over the live line, else by request. TD's answer comes back on the line.
+const inner = {};   // "target comp" -> children of that COMP and their parameters, as TD described them
+async function askTD(payload) {
+  addLog("out", `→ ${payload.target} ${payload.type} ${JSON.stringify(payload)}`);
+  if (liveOpen()) { pageWs.send(JSON.stringify(payload)); return true; }
+  try {
+    const r = await call("/" + payload.type, "POST", payload);
+    toast(r.ok ? `${r.msg} Reload to see the answer.` : r.msg || r.error || "Not sent.");
+    return r.ok;
+  } catch (e) { if (e.auth) authFailed(e.message); else toast("Hub unreachable."); return false; }
+}
+function closeLive() { const ws = pageWs; pageWs = null; if (ws) ws.close(); }
+// While dragging: over the live line at most every 33 ms; without it one request in flight at a time.
+// Either way the newest value goes next, so TD gets values in order and ends on the last one.
+const streams = {};
+function sendLatest(target, addr, args, rowEl, kind = "slider") {
+  const k = target + " " + addr, s = streams[k] || (streams[k] = {});
+  s.next = args;
+  if (liveOpen()) {
+    if (s.timer) return;
+    const flush = () => { s.timer = null; if (!s.next || !liveOpen()) return;
+      pageWs.send(JSON.stringify({ type:"command", target, address:addr, args:s.next, kind })); s.last = s.next; s.next = null; s.timer = setTimeout(flush, 33); };
+    return flush();
+  }
+  if (s.busy) return;
+  (async () => {
+    s.busy = true;
+    while (s.next) { const a = s.next; s.next = null; await send(target, addr, a, rowEl, null, true, kind); }
+    s.busy = false;
+  })();
+}
+async function send(target, addr, args, rowEl, wordEl, quiet, kind) {
+  if (editing()) return;
+  addLog("out", `→ ${target} ${JSON.stringify({ address:addr, args })}`);
+  const t0 = performance.now();
+  try {
+    const r = await call("/command", "POST", { target, address:addr, args, ...(kind ? { kind } : {}) });
+    const ms = Math.round(performance.now() - t0);
+    addLog(r.ok ? "in" : "err", `${r.ok ? "←" : "×"} ${target} ${r.msg || (r.ok ? "sent" : "not sent")} · ${ms} ms`);
+    if (rowEl) ack(rowEl, r.ok ? "sent" : "offline", !r.ok);
+    if (wordEl && !r.ok) { wordEl.classList.add("fail"); setTimeout(() => wordEl.classList.remove("fail"), 700); }
+    if (!quiet) setTimeout(loadTargets, 400);
+    return r;
+  } catch (e) {
+    if (e.auth) return authFailed(e.message);
+    addLog("err", `× ${target} hub unreachable`);
+    if (rowEl) ack(rowEl, "hub unreachable", true);
+  }
+}
+// Sent: the row's value goes green for a moment; not sent: red, and the reason in the toast
+function ack(el, text, bad) {
+  el.classList.remove("sent", "failed"); void el.offsetWidth;
+  el.classList.add(bad ? "failed" : "sent");
+  clearTimeout(el._ackT); el._ackT = setTimeout(() => el.classList.remove("sent", "failed"), bad ? 1600 : 600);
+  if (bad) toast(text);
+}
+let toastT;
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2600); }
+
+// ---------------- model: targets > components > controls ----------------
+// A component is the first part of an address: /timer1/start belongs to timer1.
+const compOf = (addr) => String(addr || "").split("/").filter(Boolean)[0] || "";
+const parOf = (addr) => String(addr || "").split("/").filter(Boolean).slice(1).join("/");
+const argText = (args) => (args && args.length ? " = " + args.join(", ") : "");
+function model() {
+  const names = new Set([...live, ...Object.keys(states), ...commands.map((c) => c.target), ...layout.controls.map((c) => c.target)]);
+  return [...names].filter(Boolean).sort().map((name) => {
+    const comps = new Map();
+    const comp = (id) => { if (!comps.has(id)) comps.set(id, { id, phrases:[], ctls:[] }); return comps.get(id); };
+    commands.filter((c) => c.target === name).forEach((c) => comp(compOf(c.address)).phrases.push(c));
+    layout.controls.filter((c) => c.target === name).forEach((c) => comp(compOf(c.addr)).ctls.push(c));
+    // components TD reports itself: every COMP with a Talk to me Address, with its parameters
+    const td = (states[name] && states[name].comps) || {};
+    Object.entries(td).forEach(([id, spec]) => { comp(id).td = spec; });
+    const order = layout.order[name] || [];
+    const list = [...comps.values()].sort((a, b) => {
+      const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+      return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib) || a.id.localeCompare(b.id);
+    });
+    return { name, live:live.includes(name), state:states[name], comps:list };
+  });
+}
+// The group: chosen in Edit, otherwise the catalogue group nearest the COMP's node colour in TD.
+const GROUP_HEX = { sensing:"#00ff00", spatial:"#1e00a0", calc:"#8f80d0", "360":"#00e5ff", video:"#fbff00", sound:"#ff1744", audio:"#ff8ba1", sim:"#fffb99", hw:"#ff9100" };
+const rgbOf = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function groupFromColor(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || "")) return "plain";
+  const c = rgbOf(hex);
+  if (Math.max(...c) - Math.min(...c) < 40) return "plain";      // grey: no group
+  let best = "plain", bd = 1e9;
+  for (const [k, h] of Object.entries(GROUP_HEX)) { const d = rgbOf(h).reduce((s, v, i) => s + (v - c[i]) ** 2, 0); if (d < bd) { bd = d; best = k; } }
+  return bd < 120 ** 2 ? best : "plain";
+}
+const groupOf = (target, comp) => layout.groups[target + "/" + comp]
+  || groupFromColor((((states[target] || {}).comps || {})[comp] || {}).color);
+
+// ---------------- values TD reports ----------------
+// TD sends a value only when it changes, at most every 2 s; a running timer is carried forward here in between.
+function tdValue(target, addr) {
+  const s = states[target] || {}, vals = s.values || {};
+  let v = vals[addr];
+  const id = compOf(addr), par = parOf(addr), at = Date.parse(s.at || "");
+  if (typeof v !== "number" || !(par === "progress" || par === "remaining") || vals[`/${id}/status`] !== "running" || !at) return v;
+  const dt = Math.max(0, (Date.now() - at) / 1000), L = vals[`/${id}/length`], sp = vals[`/${id}/speed`] ?? 1, cyc = !!vals[`/${id}/cycle`];
+  if (par === "remaining") { const per = L > 0 && sp > 0 ? L / sp : 0; v -= dt; return cyc && per ? ((v % per) + per) % per : Math.max(0, v); }
+  if (!(L > 0)) return v;
+  v += dt * sp / L;
+  return cyc ? v % 1 : Math.min(1, v);
+}
+let tdBinds = [];   // {target, addr, row, ctl}: what to update when values arrive
+function tdSync() {
+  if (currentPage() !== "live") return;
+  const t = performance.now();
+  for (const b of tdBinds) {
+    const v = tdValue(b.target, b.addr);
+    if (v === undefined || !b.row._sync) continue;
+    if (b.ctl && b.ctl.touched && t - b.ctl.touched < (liveOpen() ? 1200 : 4000)) continue;   // the hand on the control wins
+    b.row._sync(v);
+  }
+}
+const fmtNum = (v, unit) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(unit || Math.abs(v) >= 10 ? 1 : 2)) : String(v ?? "–")) + (unit || "");
+// Readout: grey text, or a bar for a value from 0 to 1
+function readoutRow(target, addr, p) {
+  const row = ctlRow("readout"), isBar = p.s !== "str" && p.min === 0 && p.max === 1;
+  row.innerHTML = `<span class="lab">${esc(p.l)}</span>${isBar ? `<span class="bar"><span></span></span>` : ""}<span class="val num"></span>`;
+  const val = $(".val", row), bar = $(".bar span", row), unit = p.n === "remaining" ? " s" : "";
+  row._sync = (v) => {
+    if (isBar) { const f = Math.max(0, Math.min(1, +v || 0)); bar.style.width = f * 100 + "%"; val.textContent = Math.round(f * 100) + "%"; }
+    else val.textContent = typeof v === "boolean" ? (v ? "on" : "off") : fmtNum(v, unit);
+  };
+  if (p.h) row.title = p.h;
+  row.dataset.search = p.l + " " + addr;
+  return row;
+}
+// Every control TD reports for one component: pulses as one row of words, then switches, sliders, menus, readouts
+function tdControls(target, id, spec, body) {
+  const pars = spec.pars || [], base = "/" + id + "/";
+  const pulses = pars.filter((p) => p.s === "pulse");
+  if (pulses.length) {
+    const row = ctlRow(); const ws = document.createElement("div"); ws.className = "words";
+    pulses.forEach((p) => { const b = document.createElement("button"); b.className = "word" + (p.unlinked ? " unlinked" : p.ref ? " ref" : ""); b.textContent = p.l;
+      b.title = p.unlinked ? "Made from this page; nothing in TD uses it yet" : p.ref ? "Used by " + p.ref : p.h || base + p.n;
+      b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target, base + p.n, [], row, b, false, "button"); };
+      if (p.made) { const w = document.createElement("span"); w.className = "wordwrap"; const x = document.createElement("button"); x.className = "pin"; x.textContent = "×";
+        x.title = "Remove this parameter from " + id + " in TD"; x.onclick = () => removeInTD(target, id, p); w.append(b, x); ws.appendChild(w); }
+      else ws.appendChild(b); });
+    row.appendChild(ws); row.dataset.search = pulses.map((p) => p.l + " " + base + p.n).join(" "); body.appendChild(row);
+  }
+  // the house About page (build number, date, TD build) is one quiet line at the bottom, not three rows
+  const ABOUT = ["build", "date", "touchbuild"], isAbout = (p) => p.ro && ABOUT.includes(p.n);
+  const rest = pars.filter((p) => p.s !== "pulse" && !isAbout(p));
+  const about = pars.filter(isAbout);
+  // bottom line: what the component does (its node comment in TD), then build and TD version
+  setTimeout(() => {
+    const v = (n) => tdValue(target, base + n), parts = [];
+    if (v("build") != null && v("build") !== "") parts.push("build " + v("build"));
+    if (v("touchbuild")) parts.push("TD " + v("touchbuild"));
+    if (v("date")) parts.push(String(v("date")).slice(0, 10));
+    if (!spec.d && !parts.length) return;
+    const line = document.createElement("div"); line.className = "about-line";
+    line.innerHTML = (spec.d ? `<div class="desc">${esc(spec.d)}</div>` : "") + (parts.length ? `<div>${esc(parts.join(" · "))}</div>` : "");
+    body.appendChild(line);
+  });
+  const rank = (p) => (p.ro ? 9 : { toggle:1, float:2, int:2, menu:3, strmenu:3, str:4 }[p.s] ?? 8);
+  rest.sort((a, b) => rank(a) - rank(b)).forEach((p) => {
+    const addr = base + p.n, v0 = tdValue(target, addr);
+    let ctl = null, row;
+    if (p.ro) row = readoutRow(target, addr, p);
+    else if (p.s === "toggle") ctl = { k:"toggle", target, addr, label:p.l, v:v0 ? 1 : 0, help:p.h };
+    else if (p.s === "float" || p.s === "int") ctl = { k:"slider", target, addr, label:p.l, min:p.min ?? 0, max:p.max ?? 1, def:p.def ?? p.min ?? 0, v:typeof v0 === "number" ? v0 : p.def ?? 0, help:p.h };
+    else if (p.s === "menu" || p.s === "strmenu") ctl = { k:"menu", target, addr, label:p.l, opts:p.opts || [], labels:p.labels, v:Math.max(0, (p.opts || []).indexOf(String(v0))), help:p.h };
+    else if (p.s === "str") ctl = { k:"text", target, addr, label:p.l, v:v0 == null ? "" : String(v0), help:p.h };
+    else return;
+    if (ctl) row = renderCtl(ctl, p.made ? () => removeInTD(target, id, p) : null);
+    if (p.off) { row.classList.add("off"); row.title = (p.h ? p.h + " · " : "") + "Does not apply with the current choice above."; }
+    if (p.unlinked) { row.classList.add("unlinked"); row.title = "Made from this page; nothing in TD uses it yet"; }
+    else if (p.ref) { row.classList.add("ref"); row.title = "Made from this page; used by " + p.ref; }
+    tdBinds.push({ target, addr, row, ctl });
+    body.appendChild(row);
+  });
+}
+
+// ---------------- controls ----------------
+function ctlRow(cls) { const d = document.createElement("div"); d.className = "ctl " + (cls || ""); return d; }
+// A parameter the page made can go again: TD removes it (only ones it made from the page)
+function removeInTD(target, comp, p) {
+  if (!confirm(`Remove ${p.l} from ${comp} in TD? The parameter is deleted there${p.link ? ", its link inside " + comp + " stays as it was" : ""}${p.ref ? "; " + p.ref + " reads it and will show an error" : ""}.`)) return;
+  askTD({ type:"remove", target, comp, name:p.n });
+}
+function delBtn(onDel) { const b = document.createElement("button"); b.className = "del"; b.textContent = "×"; b.title = "Remove"; b.onclick = onDel; return b; }
+
+function phraseWord(c, row) {
+  const w = document.createElement("span"); w.className = "wordwrap";
+  const b = document.createElement("button"); b.className = "word"; b.textContent = c.phrase; b.title = `${c.target} ${c.address}${argText(c.args)}` + (room === "lab" ? ` · by ${byName(c)}` : "");
+  b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(c.target, c.address, c.args || [], row, b); };
+  const pin = document.createElement("button"); pin.className = "pin" + (layout.pinned.includes(c.phrase) ? " on" : ""); pin.textContent = layout.pinned.includes(c.phrase) ? "★" : "☆";
+  pin.title = "Pin to the top of Live";
+  pin.onclick = () => { const i = layout.pinned.indexOf(c.phrase); i < 0 ? layout.pinned.push(c.phrase) : layout.pinned.splice(i, 1); saveLayout(); renderLive(); };
+  const x = document.createElement("button"); x.className = "pin"; x.textContent = "×"; x.title = "Delete this phrase from the hub";
+  x.onclick = () => deletePhrase(c);
+  w.append(b, pin); if (mayChange(c)) w.append(x); return w;
+}
+async function deletePhrase(c) {
+  if (!confirm(`Delete the phrase “${c.phrase}” from the hub? Every device loses it.`)) return;
+  try { const r = await call("/commands", "DELETE", { phrase:c.phrase }); toast(r.ok ? `Deleted “${c.phrase}”.` : r.msg || "Not deleted."); loadCommands(); }
+  catch (e) { if (e.auth) authFailed(e.message); else toast("Hub unreachable, nothing deleted."); }
+}
+
+// A local control (kept in this browser): button, switch, slider, menu
+function renderCtl(ctl, onDel) {
+  const lab = (t) => `<span class="lab">${esc(t)}</span>`;
+  const target = ctl.target, addr = ctl.addr;
+  let row;
+  switch (ctl.k) {
+    case "button": {
+      row = ctlRow(); const ws = document.createElement("div"); ws.className = "words";
+      const b = document.createElement("button"); b.className = "word"; b.textContent = ctl.label; b.title = addr + argText(ctl.args);
+      b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(target, addr, ctl.args || [], row, b, false, "button"); };
+      ws.appendChild(b); row.appendChild(ws); break;
+    }
+    case "toggle": {
+      row = ctlRow(); const b = document.createElement("button"); b.className = "tog" + (ctl.v ? " on" : "");
+      b.innerHTML = `<span class="dot"></span>${lab(ctl.label)}`; b.title = addr;
+      b.onclick = () => { if (editing()) return; ctl.v = ctl.v ? 0 : 1; ctl.touched = performance.now(); b.classList.toggle("on", !!ctl.v); saveLayout(); send(target, addr, [ctl.v], row, null, false, "toggle"); };
+      row._sync = (v) => { ctl.v = v ? 1 : 0; b.classList.toggle("on", !!ctl.v); };
+      row.appendChild(b); break;
+    }
+    case "text": {
+      // Free text (text to screen and the like): sent on Enter or when leaving the field, never while typing
+      row = ctlRow("text-row"); row.innerHTML = `${lab(ctl.label)}<input class="txt" autocomplete="off" spellcheck="false" enterkeyhint="send">`;
+      const inp = $("input", row); inp.value = ctl.v || ""; inp.title = addr + " · Enter sends";
+      const commit = () => { if (editing() || inp.value === ctl.v) return; ctl.v = inp.value; ctl.touched = performance.now(); saveLayout(); send(target, addr, [ctl.v], row, null, false, "text"); };
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); commit(); inp.blur(); } if (e.key === "Escape") { inp.value = ctl.v; inp.blur(); } });
+      inp.addEventListener("blur", commit);
+      row._sync = (v) => { if (document.activeElement === inp) return; ctl.v = v == null ? "" : String(v); inp.value = ctl.v; };
+      break;
+    }
+    case "menu": {
+      row = ctlRow("menu-row"); row.innerHTML = `<span class="lab" style="flex:0 0 auto">${esc(ctl.label)}</span>`;
+      const m = document.createElement("div"); m.className = "menu-w";
+      ctl.opts.forEach((o, i) => { const b = document.createElement("button"); b.textContent = (ctl.labels && ctl.labels[i]) || o; b.classList.toggle("on", i === ctl.v);
+        b.onclick = () => { if (editing()) return; ctl.v = i; ctl.touched = performance.now(); saveLayout(); $$("button", m).forEach((x, j) => x.classList.toggle("on", j === i)); send(target, addr, [o], row, null, false, "menu"); }; m.appendChild(b); });
+      row._sync = (v) => { const i = ctl.opts.indexOf(String(v)); if (i < 0) return; ctl.v = i; $$("button", m).forEach((x, j) => x.classList.toggle("on", j === i)); };
+      row.appendChild(m); break;
+    }
+    case "slider": {
+      row = ctlRow("slider");
+      const pct = ctl.min === 0 && ctl.max === 1;   // 0 to 1 (a playhead, an opacity): shown as a percentage
+      const fmt = (v) => pct ? Math.round(v * 100) + "%" : (Math.abs(ctl.max - ctl.min) > 10 ? Math.round(v) : (+v).toFixed(2)) + (ctl.unit || "");
+      row.innerHTML = `<div class="row">${lab(ctl.label)}<span class="val num"></span></div><div class="track" title="${esc(addr)} · double-click: default"><span class="fill"></span><span class="def"></span><span class="knob"></span></div>`;
+      const tr = $(".track", row), val = $(".val", row), span = (ctl.max - ctl.min) || 1;
+      const show = () => { const p = (ctl.v - ctl.min) / span * 100; $(".fill", tr).style.width = p + "%"; $(".knob", tr).style.left = p + "%"; val.textContent = fmt(ctl.v); };
+      $(".def", tr).style.left = ((ctl.def - ctl.min) / span * 100) + "%";
+      const out = () => +(+ctl.v).toFixed(Math.abs(ctl.max - ctl.min) > 10 ? 0 : 3);
+      let box = null;
+      const set = (e) => { ctl.touched = performance.now(); ctl.v = ctl.min + Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) * (ctl.max - ctl.min); show();
+        sendLatest(target, addr, [out()], row); };
+      tr.addEventListener("pointerdown", (e) => { if (editing()) return; tr.setPointerCapture(e.pointerId); box = tr.getBoundingClientRect(); set(e); });
+      tr.addEventListener("pointermove", (e) => { if (tr.hasPointerCapture(e.pointerId)) set(e); });
+      const end = (e) => { if (!tr.hasPointerCapture(e.pointerId)) return; tr.releasePointerCapture(e.pointerId); set(e); saveLayout();
+        if (liveOpen()) { addLog("out", `→ ${target} ${JSON.stringify({ address:addr, args:[out()] })} · live`); ack(row, "live"); } else setTimeout(loadTargets, 600); };
+      tr.addEventListener("pointerup", end);
+      tr.addEventListener("pointercancel", () => { saveLayout(); setTimeout(loadTargets, 600); });
+      tr.addEventListener("dblclick", () => { if (editing()) return; ctl.touched = performance.now(); ctl.v = ctl.def; show(); saveLayout(); sendLatest(target, addr, [out()], row); });
+      row._sync = (v) => { if (typeof v === "number") { ctl.v = v; show(); } };
+      show(); break;
+    }
+  }
+  if (ctl.help) row.title = ctl.help;
+  row.dataset.search = [ctl.label, addr, ...(ctl.opts || []), ...(ctl.labels || [])].join(" ");
+  if (onDel) row.appendChild(delBtn(onDel));
+  return row;
+}
+
+// ---------------- live page ----------------
+function foldEl(id, cls, summaryHTML) {
+  const d = document.createElement("details"); d.className = "fold " + (cls || ""); d.dataset.foldId = id;
+  d.open = !folded.has(id); d.innerHTML = `<summary>${summaryHTML}</summary>`;
+  d.addEventListener("toggle", () => { d.open ? folded.delete(id) : folded.add(id); layout.folded = [...folded]; saveLayout(); });
+  return d;
+}
+function targetMeta(t) {
+  const s = t.state;
+  const last = s && s.address ? `${s.ok === false ? "did not recognise" : "last ran"} ${s.address} · ${clock(s.at)}` : "";
+  return t.live ? ["live", last].filter(Boolean).join(" · ") : `offline${last ? " · " + last : ""} · controls wait until it is back`;
+}
+function renderLive() {
+  if (!token) return;
+  const root = $("#targets"); root.innerHTML = ""; tdBinds = [];
+  // pinned phrases
+  const pin = $("#pinned"); pin.innerHTML = "";
+  const pinnedCmds = layout.pinned.map((p) => commands.find((c) => c.phrase === p)).filter(Boolean);
+  $("#pinnedSec").hidden = !pinnedCmds.length;
+  pinnedCmds.forEach((c) => { const w = ctlRow(); w.style.border = "0"; const b = document.createElement("button"); b.className = "word"; b.textContent = c.phrase; b.title = `${c.target} ${c.address}${argText(c.args)}`;
+    b.onclick = () => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 250); send(c.target, c.address, c.args || [], w, b); };
+    w.append(b); pin.append(w); });
+  const M = model();
+  if (!M.length) { root.innerHTML = `<span class="empty">Nothing has connected yet, and the hub has no phrases. Open TD with the talk_to_me component, or start under New control.</span>`; return; }
+  M.forEach((t) => {
+    const tf = foldEl("t:" + t.name, "target" + (t.live ? "" : " offline"),
+      `<span class="h1"><span><span class="ldot ${t.live ? "on" : ""}"></span>${esc(t.name)}</span><span class="meta">${esc(targetMeta(t))}</span></span>`);
+    if (!t.comps.length) { const e = document.createElement("div"); e.className = "cols"; e.innerHTML = `<span class="empty">No controls for ${esc(t.name)} yet. Add one under New control.</span>`; tf.appendChild(e); }
+    // one collapsible category per family, in the catalogue's order; components keep their own order inside
+    const cats = {};
+    t.comps.forEach((c) => { const g = groupOf(t.name, c.id); (cats[g] = cats[g] || []).push(c); });
+    Object.keys(GROUPS).filter((g) => cats[g]).forEach((g) => {
+    const cat = foldEl(`g:${t.name}:${g}`, "cat", `<span class="sw"></span><span title="${esc(GROUP_TIPS[g] || "")}">${esc(GROUPS[g])}</span><span class="n">${cats[g].length}</span>`);
+    cat.style.setProperty("--g", `var(--g-${g})`); cat.dataset.group = g;
+    const cols = document.createElement("div"); cols.className = "cols";
+    cats[g].forEach((c) => {
+      const box = document.createElement("div"); box.className = "comp"; box.style.setProperty("--g", `var(--g-${g})`); box.dataset.id = c.id; box.dataset.group = g;
+      const title = c.td ? c.td.name : c.id || "(no component)";
+      const f = foldEl(`c:${t.name}:${c.id}`, "", `<span class="handle" title="Drag to move">⋮⋮</span><span class="t" title="${esc(((c.td || {}).d ? c.td.d + " · " : "") + "/" + c.id + " on " + t.name)}">${esc(title)}</span><span class="addr">/${esc(c.id)}</span>`);
+      const body = document.createElement("div"); body.className = "body";
+      // group colour (edit mode)
+      const gs = document.createElement("label"); gs.className = "groupset edit-only";
+      gs.innerHTML = `<span>Group</span><select>${Object.entries(GROUPS).map(([k, v]) => `<option value="${k}"${k === g ? " selected" : ""}>${v}</option>`).join("")}</select>`;
+      $("select", gs).onchange = (e) => { layout.groups[t.name + "/" + c.id] = e.target.value; saveLayout(); renderLive(); };
+      body.appendChild(gs);
+      // the component's own controls, as TD reports them
+      if (c.td) tdControls(t.name, c.id, c.td, body);
+      // hub phrases as a row of words
+      if (c.phrases.length) {
+        const row = ctlRow(); const ws = document.createElement("div"); ws.className = "words";
+        if (c.td) row.insertAdjacentHTML("afterbegin", `<span class="mute" style="font-size:12px" title="Phrases saved on the hub: say or type them">Phrases</span>`);
+        c.phrases.sort((a, b) => a.phrase.localeCompare(b.phrase)).forEach((p) => ws.appendChild(phraseWord(p, row)));
+        row.appendChild(ws); row.dataset.search = c.phrases.map((p) => p.phrase + " " + p.address).join(" ");
+        body.appendChild(row);
+      }
+      // local controls
+      c.ctls.forEach((ctl) => body.appendChild(renderCtl(ctl, () => {
+        if (!confirm(`Remove the control “${ctl.label}” from this device? TD keeps its parameter.`)) return;
+        layout.controls.splice(layout.controls.indexOf(ctl), 1); saveLayout(); renderLive(); toast(`Removed “${ctl.label}” from this device.`);
+      })));
+      const add = document.createElement("button"); add.className = "word edit-only"; add.textContent = "+ control";
+      add.onclick = () => { draft = { target:t.name, comp:c.id }; go("build"); };
+      body.appendChild(add); f.appendChild(body); box.appendChild(f); cols.appendChild(box);
+      // drag to reorder (edit mode)
+      $(".handle", box).addEventListener("pointerdown", () => { box.draggable = true; });
+      box.addEventListener("dragstart", (e) => { box.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
+      box.addEventListener("dragend", () => { box.classList.remove("dragging"); box.draggable = false; $$(".drop-before").forEach((x) => x.classList.remove("drop-before"));
+        layout.order[t.name] = $$(".comp", tf).map((x) => x.dataset.id); saveLayout(); });
+      box.addEventListener("dragover", (e) => { e.preventDefault(); const d = $(".dragging", cols); if (!d || d === box) return; $$(".drop-before", cols).forEach((x) => x.classList.remove("drop-before")); box.classList.add("drop-before"); cols.insertBefore(d, box); });
+    });
+    cat.appendChild(cols); tf.appendChild(cat);
+    });
+    root.appendChild(tf);
+  });
+  applyFilters(); tdSync();
+}
+
+// ---------------- build page: the flow for a new control ----------------
+let draft = {};
+const KINDS = {
+  button:["Button", "pulses it, or sets a fixed value"],
+  toggle:["Switch", "on / off"],
+  slider:["Slider", "a number in a range"],
+  menu:["List", "pick one item from a list (a menu in TD)"],
+};
+function knownComps(target) {
+  const ids = new Set();
+  commands.filter((c) => c.target === target).forEach((c) => ids.add(compOf(c.address)));
+  layout.controls.filter((c) => c.target === target).forEach((c) => ids.add(compOf(c.addr)));
+  Object.keys((states[target] || {}).comps || {}).forEach((id) => ids.add(id));
+  return [...ids].filter(Boolean).sort();
+}
+const tdPars = (target, comp) => ((((states[target] || {}).comps || {})[comp] || {}).pars || []);
+const inTD = (target, comp, par) => !!par && tdPars(target, comp).some((p) => p.n === par);
+// A parameter name TD accepts: a capital, then lowercase letters and digits
+const tdName = (s) => { const a = String(s || "").replace(/[^A-Za-z0-9]/g, ""); if (!a) return ""; const b = /^[0-9]/.test(a) ? "P" + a : a; return b[0].toUpperCase() + b.slice(1).toLowerCase(); };
+// The control that fits a parameter TD described
+function kindFromSpec(p) {
+  if (p.s === "toggle") return { kind:"toggle" };
+  if (p.s === "pulse") return { kind:"button" };
+  if (p.s === "menu" || p.s === "strmenu") return { kind:"menu", opts:(p.opts || []).join(", ") };
+  if (p.s === "float" || p.s === "int") return { kind:"slider", min:p.min ?? 0, max:p.max ?? 1, def:p.def ?? p.min ?? 0 };
+  return null;
+}
+function knownPars(target, comp) {
+  const ps = new Set();
+  commands.filter((c) => c.target === target && compOf(c.address) === comp).forEach((c) => ps.add(parOf(c.address)));
+  layout.controls.filter((c) => c.target === target && compOf(c.addr) === comp).forEach((c) => ps.add(parOf(c.addr)));
+  ((((states[target] || {}).comps || {})[comp] || {}).pars || []).filter((p) => !p.ro).forEach((p) => ps.add(p.n));
+  return [...ps].filter(Boolean).sort();
+}
+const clean = (s) => String(s || "").trim().replace(/^\/+|\/+$/g, "").replace(/\s+/g, "");
+function parseValue(v) {
+  v = String(v ?? "").trim();
+  if (!v) return [];
+  if (/^(true|false)$/i.test(v)) return [v.toLowerCase() === "true"];
+  return [/^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v];
+}
+function draftCtl() {
+  const addr = `/${draft.comp}/${draft.par}`, label = draft.label || draft.par;
+  const n = (v, d) => (v === "" || v == null || isNaN(+v) ? d : +v);
+  if (draft.kind === "toggle") return { k:"toggle", target:draft.target, addr, label, v:0 };
+  if (draft.kind === "slider") { const min = n(draft.min, 0), max = n(draft.max, 1), def = n(draft.def, min); return { k:"slider", target:draft.target, addr, label, min, max, def, v:def, unit:draft.unit || "" }; }
+  if (draft.kind === "menu") { const opts = String(draft.opts || "").split(",").map((s) => s.trim()).filter(Boolean); return { k:"menu", target:draft.target, addr, label, opts:opts.length ? opts : ["A", "B"], v:0 }; }
+  return { k:"button", target:draft.target, addr, label, args:parseValue(draft.value) };
+}
+const typed = {};
+const STEP_TIPS = {Target:"Which TD computer: the Target name of its talk_to_me.", Component:"Which component on it: its Talk to me Address.", Parameter:"Which setting of that component; a new name makes a new one in TD.", Control:"How it looks here: button, switch, slider or list.", "Try and place":"Try it for real, then add it to Live.", "Create in TD":"TD makes the parameter, linked to something inside or empty for now."};
+function renderFlow() {
+  const f = $("#flow"); f.innerHTML = "";
+  const step = (n, title, done, cur, inner, chosen) => { const s = document.createElement("div"); s.className = "step" + (cur ? " is-current" : "") + (!done && !cur ? " locked" : "");
+    s.innerHTML = `<h3 title="${esc(STEP_TIPS[title] || "")}"><b>${n}</b> · ${title}${chosen ? `<span class="chosen">${esc(chosen)}</span>` : ""}</h3>`; s.appendChild(inner); f.appendChild(s); };
+  const pick = (items, sel, on) => { const p = document.createElement("div"); p.className = "pick";
+    items.forEach((it) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = it.html; b.classList.toggle("on", it.key === sel); b.onclick = () => on(it.key); p.appendChild(b); }); return p; };
+  // a typed name is kept while you work and used when you press Use, Enter, or leave the field
+  const typeIn = (ph, on, cur, known) => { const w = document.createElement("form");
+    const mine = cur && !(known || []).includes(cur);   // the choice was typed here, not picked from the list
+    w.className = "typein" + (mine && typed[ph] == null ? " chosen" : "");
+    w.innerHTML = `<input placeholder="${ph}" autocomplete="off" spellcheck="false" value="${esc(typed[ph] ?? (mine ? cur : ""))}"><button class="act" style="min-height:0;padding:8px 0">Use</button>`;
+    const i = $("input", w), use = () => { const v = clean(i.value); if (v) { delete typed[ph]; on(v); } };
+    i.oninput = () => (typed[ph] = i.value);
+    i.onchange = use; w.onsubmit = (e) => { e.preventDefault(); use(); }; return w; };
+  const wrap = (...els) => { const d = document.createElement("div"); els.forEach((e) => e && d.appendChild(e)); return d; };
+
+  // 1 target
+  const M = model();
+  const tItems = M.map((x) => ({ key:x.name, html:`<span><span class="ldot ${x.live ? "on" : ""}"></span>${esc(x.name)}</span><span class="t">${x.live ? "live" : "offline"}</span>` }));
+  step(1, "Target", !!draft.target, !draft.target, wrap(tItems.length ? pick(tItems, draft.target, (k) => { draft = { target:k }; renderFlow(); }) : null,
+    typeIn("Target name, e.g. lab2-td", (v) => { draft = { target:v }; renderFlow(); }, draft.target, M.map((x) => x.name))), draft.target);
+  // 2 component
+  let s2 = document.createElement("div");
+  if (draft.target) {
+    const comps = knownComps(draft.target);
+    s2 = wrap(comps.length ? pick(comps.map((id) => ({ key:id, html:`<span style="--g:var(--g-${groupOf(draft.target, id)})"><span class="gdot"></span>${esc(id)}</span><span class="t">/${esc(id)}</span>` })),
+      draft.comp, (k) => { draft = { target:draft.target, comp:k }; renderFlow(); }) : null,
+      typeIn("Address, e.g. timer1", (v) => { draft = { target:draft.target, comp:v.split("/")[0] }; renderFlow(); }, draft.comp, comps));
+  }
+  step(2, "Component", !!draft.comp, draft.target && !draft.comp, s2, draft.comp && "/" + draft.comp);
+  // 3 parameter
+  let s3 = document.createElement("div");
+  if (draft.comp) {
+    const pars = knownPars(draft.target, draft.comp);
+    s3 = wrap(pars.length ? pick(pars.map((p) => ({ key:p, html:`<span>${esc(p)}</span><span class="t">${inTD(draft.target, draft.comp, p) ? "in TD" : "not in TD"}</span>` })), draft.par, (k) => { draft = { target:draft.target, comp:draft.comp, par:k }; renderFlow(); }) : null,
+      typeIn("New parameter, e.g. active", (v) => { draft = { target:draft.target, comp:draft.comp, par:v.toLowerCase() }; renderFlow(); }, draft.par, pars));
+  }
+  step(3, "Parameter", !!draft.par, draft.comp && !draft.par, s3, draft.par);
+  // 4 control
+  const s4 = document.createElement("div");
+  if (draft.par) {
+    draft.kind ||= "button"; draft.label ??= draft.par[0].toUpperCase() + draft.par.slice(1);
+    s4.appendChild(pick(Object.entries(KINDS).map(([k, [n, t]]) => ({ key:k, html:`<span>${n}</span><span class="t">${t}</span>` })), draft.kind, (k) => { draft.kind = k; renderFlow(); }));
+    const fields = [`<label class="field" style="margin-top:12px"><span>Label</span><input data-f="label" value="${esc(draft.label)}"></label>`];
+    if (draft.kind === "button") fields.push(
+      `<label class="field"><span>Value, optional: empty pulses it or flips a toggle</span><input data-f="value" value="${esc(draft.value || "")}" placeholder="e.g. 10"></label>`,
+      `<label class="field"><span>Phrase, optional: say or type it to run this, on every device</span><input data-f="phrase" placeholder="e.g. lights out" value="${esc(draft.phrase || "")}"></label>`);
+    if (draft.kind === "slider") fields.push(`<div class="field-row">
+      <label class="field"><span>Min</span><input data-f="min" inputmode="decimal" value="${esc(draft.min ?? 0)}"></label>
+      <label class="field"><span>Max</span><input data-f="max" inputmode="decimal" value="${esc(draft.max ?? 1)}"></label>
+      <label class="field"><span>Default</span><input data-f="def" inputmode="decimal" value="${esc(draft.def ?? "")}" placeholder="min"></label>
+      <label class="field"><span>Unit</span><input data-f="unit" value="${esc(draft.unit || "")}" placeholder="e.g. s"></label></div>`);
+    s4.insertAdjacentHTML("beforeend", fields.join(""));
+    if (draft.kind === "menu") s4.appendChild(listItems());
+    $$("input[data-f]", s4).forEach((i) => (i.oninput = () => { draft[i.dataset.f] = i.value; renderPreview();
+      if (i.dataset.f === "label") { const c = $(".step:nth-child(4) .chosen"); if (c) c.textContent = `${KINDS[draft.kind][0]} “${i.value}”`; } }));
+  }
+  step(4, "Control", false, !!draft.par, s4, draft.par && `${(KINDS[draft.kind] || [""])[0]} “${draft.label || ""}”`);
+  // 5 create in TD: only when TD does not have this parameter yet
+  let n5 = 5;
+  const missing = draft.par && (states[draft.target] || {}).comps && !inTD(draft.target, draft.comp, draft.par);
+  if (missing) { step(5, "Create in TD", false, true, makeStep()); n5 = 6; }
+  // try and place
+  const s5 = document.createElement("div");
+  if (draft.par) {
+    s5.innerHTML = `<div class="gcap"><span>Preview: this sends for real, try it</span><span>${esc(draft.target)} /${esc(draft.comp)}/${esc(draft.par)}</span></div><div class="preview-box" id="pv"></div>
+      <label class="field" id="placeF"><span>Place in</span><select id="fPlace"><option value="comp">${esc(draft.comp)} (its component)</option><option value="pin">${esc(draft.comp)} and Pinned</option></select></label>
+      <div class="actions"><button class="act main" id="addLive">Add to Live</button><button class="act" id="cancel">Start over</button></div>`;
+    $("#addLive", s5).onclick = addToLive;
+    $("#cancel", s5).onclick = () => { draft = {}; renderFlow(); };
+  }
+  step(n5, "Try and place", false, !!draft.par, s5);
+  if (draft.par) renderPreview();
+}
+// TD has no such parameter: make it, linked to a setting inside the COMP, or empty (marked red until wired in TD)
+// The items of a List control, one per row, as the menu names them in TD
+function listItems() {
+  const box = document.createElement("div"); box.className = "field list-items";
+  const items = String(draft.opts || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (!items.length) items.push("");
+  const save = () => { draft.opts = $$("input", box).map((i) => i.value.trim()).filter(Boolean).join(", "); renderPreview(); };
+  const row = (v) => { const r = document.createElement("div"); r.className = "li-row";
+    r.innerHTML = `<span class="li-n"></span><input value="${esc(v)}" placeholder="item, e.g. Forest" autocomplete="off"><button type="button" class="li-x" title="Remove this item">×</button>`;
+    $("input", r).oninput = save; $(".li-x", r).onclick = () => { r.remove(); number(); save(); }; return r; };
+  const number = () => $$(".li-n", box).forEach((n, i) => (n.textContent = i + 1));
+  box.innerHTML = `<span>List items, in the order the menu has them in TD</span>`;
+  items.forEach((v) => box.appendChild(row(v)));
+  const add = document.createElement("button"); add.type = "button"; add.className = "act"; add.textContent = "+ item"; add.style.minHeight = "0";
+  add.onclick = () => { const r = row(""); box.insertBefore(r, add); number(); $("input", r).focus(); };
+  box.appendChild(add); number(); return box;
+}
+function makeStep() {
+  const box = document.createElement("div"), name = tdName(draft.par), key = draft.target + " " + draft.comp;
+  const live = model().some((t) => t.name === draft.target && t.live);
+  box.innerHTML = `<p class="make-note">${esc(draft.comp)} on ${esc(draft.target)} has no <b>${esc(name || draft.par)}</b> yet. ${live
+    ? `TD adds it to ${esc(draft.comp)} as a custom parameter, on the page <b>Talk to me</b> when linked, or <b>Talk to me · not linked</b> (red here) until you wire it up. Add to Live makes it if you have not.`
+    : "Connect the target first: it is made the moment you add the control."}</p>`;
+  if (!live || !name) return box;
+  box.appendChild(pickFlow([
+    { key:"link", html:`<span>Linked</span><span class="t">drives a setting inside ${esc(draft.comp)}</span>` },
+    { key:"free", html:`<span>Not linked</span><span class="t">empty, red until wired up in TD</span>` }], draft.how, (k) => { draft.how = k; draft.link = null; renderFlow(); }));
+  if (draft.how === "link") {
+    const ops = inner[key];
+    if (!ops) {
+      const b = document.createElement("button"); b.className = "act"; b.textContent = `Look inside ${draft.comp}`;
+      b.onclick = () => { b.disabled = true; b.textContent = "Asking TD…"; askTD({ type:"describe", target:draft.target, comp:draft.comp }); };
+      box.appendChild(b);
+    } else {
+      const items = [];
+      Object.entries(ops).forEach(([child, o]) => (o.pars || []).forEach((p) => { if (kindFromSpec(p)) items.push({ key:child + "/" + p.n, p,
+        html:`<span>${esc(child)} › ${esc(p.l || p.n)}</span><span class="t">${esc(p.s)}</span>` }); }));
+      if (!items.length) box.insertAdjacentHTML("beforeend", `<p class="make-note mute">Nothing inside ${esc(draft.comp)} to link to.</p>`);
+      else box.appendChild(pickFlow(items, draft.link, (k) => { const it = items.find((x) => x.key === k);
+        Object.assign(draft, { link:k }, kindFromSpec(it.p)); renderFlow(); }));
+    }
+  }
+  if (draft.how === "free" || (draft.how === "link" && draft.link)) {
+    const a = document.createElement("div"); a.className = "actions";
+    const b = document.createElement("button"); b.className = "act main"; b.textContent = draft.awaiting ? "Waiting for TD…" : `Create ${name} in TD`; b.disabled = !!draft.awaiting;
+    b.onclick = createInTD; a.appendChild(b); box.appendChild(a);
+  }
+  return box;
+}
+function pickFlow(items, sel, on) {
+  const p = document.createElement("div"); p.className = "pick";
+  items.forEach((it) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = it.html; b.classList.toggle("on", it.key === sel); b.onclick = () => on(it.key); p.appendChild(b); });
+  return p;
+}
+async function createInTD() {
+  const name = tdName(draft.par), num = (v, d) => (v === "" || v == null || isNaN(+v) ? d : +v);
+  const msg = { type:"create", target:draft.target, comp:draft.comp, name, label:draft.label || name, kind:draft.kind || "button" };
+  if (msg.kind === "slider") { msg.min = num(draft.min, 0); msg.max = num(draft.max, 1); msg.def = num(draft.def, msg.min); }
+  if (msg.kind === "menu") msg.opts = String(draft.opts || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (draft.how === "link" && draft.link) msg.link = draft.link;
+  draft.par = name.toLowerCase();   // TD reports it under this name
+  draft.awaiting = await askTD(msg) && liveOpen();
+  renderFlow();
+}
+function renderPreview() {
+  const pv = $("#pv"); if (!pv) return; pv.innerHTML = "";
+  pv.appendChild(renderCtl(draftCtl()));
+  const phraseOn = draft.kind === "button" && String(draft.phrase || "").trim();
+  $("#placeF").hidden = !phraseOn;
+}
+async function addToLive() {
+  // TD does not have this parameter yet: make it first, so the control works straight away
+  const missing = draft.par && (states[draft.target] || {}).comps && !inTD(draft.target, draft.comp, draft.par);
+  const live = model().some((t) => t.name === draft.target && t.live);
+  if (missing && live && !draft.awaiting) {
+    if (draft.how !== "link" || !draft.link) draft.how = "free";
+    await createInTD();
+    toast(`TD made ${tdName(draft.par)} on ${draft.comp} (Talk to me${draft.how === "link" ? "" : " · not linked"}).`);
+  }
+  const ctl = draftCtl(), phrase = draft.kind === "button" ? String(draft.phrase || "").trim() : "";
+  if (phrase) {
+    // a phrase lives on the hub: every device and the watch get it
+    try {
+      const r = await call("/commands", "POST", { phrase, target:ctl.target, address:ctl.addr, args:ctl.args });
+      if (!r.ok) return toast(r.msg || r.error || "Could not save.");
+      if ($("#fPlace").value === "pin" && !layout.pinned.includes(phrase)) layout.pinned.push(phrase);
+      await loadCommands();
+      toast(`Saved. Say “${phrase}” to run it.`);
+    } catch (e) { return e.auth ? authFailed(e.message) : toast("Hub unreachable, nothing saved."); }
+  } else {
+    layout.controls.push(ctl);
+    toast(`Added “${ctl.label}” to ${draft.comp} on ${ctl.target}, on this device.`);
+  }
+  saveLayout(); draft = {}; renderLive(); go("live");
+}
+
+// ---------------- notes and hub pages ----------------
+function renderNotes() {
+  $("#phrases").innerHTML = commands.length
+    ? [...commands].sort((a, b) => a.phrase.localeCompare(b.phrase)).map((p) => `<div><time>${esc(p.target)} · ${esc(p.address)}${esc(argText(p.args))}${room === "lab" ? " · by " + esc(byName(p)) : ""}</time>${esc(p.phrase)}</div>`).join("")
+    : `<span class="empty">No phrases yet. Add one under New control.</span>`;
+  $("#notes").innerHTML = notes.length
+    ? notes.slice().reverse().map((n) => `<div><time>${clock(n.at)}</time>${esc(n.text)}</div>`).join("")
+    : `<span class="empty">No notes yet.</span>`;
+}
+// The map: rooms as frames, live computers inside; a computer in several rooms is one box across them
+let roomsSeen = null;     // the hub's room list, when this key may see it (lab only)
+function renderMap() {
+  const el = $("#map"); if (!el) return;
+  const here = { name:room, targets:model().filter((t) => t.live).map((t) => t.name), pages:null, here:true };
+  let rooms = [here];
+  if (room === "lab" && roomsSeen) rooms = rooms.concat(roomsSeen.map((r) => ({ name:r.name, targets:r.targets || [], pages:r.pages })));
+  // rooms sharing a computer with the lab come first, so the shared box can sit across neighbours
+  const labT = new Set(here.targets);
+  rooms = [rooms[0], ...rooms.slice(1).sort((a, b) => b.targets.filter((t) => labT.has(t)).length - a.targets.filter((t) => labT.has(t)).length)];
+  const names = [...new Set(rooms.flatMap((r) => r.targets))];
+  const W = 200, G = 36, H0 = 40, R = 34, pad = 14;
+  const span = names.map((n) => { const ix = rooms.map((r, i) => (r.targets.includes(n) ? i : -1)).filter((i) => i >= 0); return { n, ix }; })
+    .sort((a, b) => b.ix.length - a.ix.length);
+  const rows = Math.max(1, ...rooms.map((r) => r.targets.length));
+  const H = H0 + rows * R + 34, Wt = rooms.length * W + (rooms.length - 1) * G + 2;
+  let svg = `<svg viewBox="-1 -1 ${Wt} ${H + 2}" width="${Wt}" height="${H + 2}" role="img" aria-label="Rooms and the computers in them">`;
+  rooms.forEach((r, i) => {
+    const x = i * (W + G);
+    svg += `<rect class="m-room${r.here ? " here" : ""}" x="${x}" y="0" width="${W}" height="${H}"/>`
+      + `<rect class="m-head${r.name === "lab" ? " lab" : ""}" x="${x}" y="0" width="${W}" height="28"/>`
+      + `<text class="m-title" x="${x + 8}" y="18">${esc(r.name)}${r.here ? " · this page" : ""}</text>`
+      + `<text class="m-foot" x="${x + 8}" y="${H - 10}">${r.targets.length ? "" : "no computer live · "}${r.pages != null ? r.pages + " browser" + (r.pages === 1 ? "" : "s") : "key: " + (r.name === "lab" ? ".talk_to_me_key" : ".talk_to_me_key." + r.name)}</text>`;
+  });
+  // place each computer: one row per name; contiguous rooms share one box, others get their own
+  const used = rooms.map(() => 0);
+  span.forEach(({ n, ix }) => {
+    const runs = []; ix.forEach((i) => { const last = runs[runs.length - 1]; if (last && last[1] === i - 1) last[1] = i; else runs.push([i, i]); });
+    runs.forEach(([a, b]) => {
+      const row = Math.max(...used.slice(a, b + 1)); for (let i = a; i <= b; i++) used[i] = row + 1;
+      const x = a * (W + G) + pad, w = (b - a) * (W + G) + W - 2 * pad, y = H0 + row * R;
+      svg += `<rect class="m-pc${b > a ? " shared" : ""}" x="${x}" y="${y}" width="${w}" height="26"/><text class="m-pct" x="${x + 8}" y="${y + 17}">${esc(n)}${b > a ? " · in " + (b - a + 1) + " rooms" : ""}</text>`;
+    });
+  });
+  el.innerHTML = svg + "</svg>";
+  if (room === "lab" && !roomsSeen) el.insertAdjacentHTML("beforeend", `<p class="page-note" style="margin:8px 0 0">Other rooms show here for whoever may see them (admin, or a room's owner).</p>`);
+}
+function renderHub() {
+  const M = model();
+  $("#hubTable").innerHTML = M.length ? M.map((t) => `<tr><td><span class="ldot ${t.live ? "on" : ""}"></span>${esc(t.name)}</td><td class="mute">${t.live ? "live" : "offline"}</td><td class="num">${t.comps.length}</td>`
+    + `<td class="mute">${t.state && t.state.address ? esc(t.state.address) + (t.state.ok === false ? " (not recognised)" : "") : "–"}</td><td class="mute">${t.state ? clock(t.state.at) : "–"}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="mute">Nothing has connected yet.</td></tr>`;
+  $("#hubShown").textContent = hub;
+  renderKeys(); renderRooms(); renderLog(); renderMap();
+}
+function renderLog() { $("#log").innerHTML = log.length ? log.map((l) => `<div class="${l.dir}">${l.at}  ${esc(l.text)}</div>`).join("") : `<div class="in">Use a control on Live: what is sent and answered shows here.</div>`; }
+$("#sayForm").onsubmit = (e) => { e.preventDefault(); const text = $("#sayText").value.trim(); if (text) sayText(text); };
+async function sayText(text, spoken) {
+  addLog("out", `→ ${spoken ? "heard" : "say"} “${text}”`);
+  try {
+    const r = await call("/say", "POST", { text });
+    addLog(r.ok ? "in" : "err", `← ${r.msg || ""}`);
+    toast((spoken ? `“${text}”: ` : "") + (r.msg || "Sent.")); if (!spoken) $("#sayText").value = "";
+    if (r.matched === false) loadNotes();
+    setTimeout(loadTargets, 400);
+  } catch (err) { err.auth ? authFailed(err.message) : toast("Hub unreachable."); }
+}
+// Voice in the browser (Chrome, Edge, Safari): listens until you switch it off; each sentence goes to Say,
+// so a saved phrase runs and anything else becomes a note, as with Siri. English by default.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+function setListening(on) {
+  listening = on; document.body.classList.toggle("listening", on);
+  $$(".voice-btn").forEach((b) => { b.textContent = on ? "Listening…" : "Voice"; b.classList.toggle("is-active", on); });
+  if (on) {
+    rec = new SR(); rec.lang = store.get("voiceLang", "en-US"); rec.continuous = true; rec.interimResults = true;
+    rec.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i], t = r[0].transcript.trim();
+      if (!t) continue; if (r.isFinal) sayText(t, true); else toast(`… ${t}`); } };
+    rec.onerror = (e) => { if (/not-allowed|service-not-allowed|audio-capture/.test(e.error)) { toast("No microphone: allow it for this page in the browser."); setListening(false); } };
+    rec.onend = () => { if (listening) { try { rec.start(); } catch (_) {} } };
+    try { rec.start(); toast("Listening: say a phrase."); } catch (_) {}
+  } else if (rec) { const r = rec; rec = null; r.onend = null; try { r.stop(); } catch (_) {} }
+}
+$$(".voice-btn").forEach((b) => { if (!SR) { b.hidden = true; return; } b.onclick = () => setListening(!listening); });
+
+// A field shows its whole hint in a small pop-up while you hover or type in it; for New control fields
+// the hint also says what happens (HINTS), so a short placeholder is enough
+const HINTS = {
+  "Target name, e.g. lab2-td": "Type the Target name set on a talk_to_me in TD, then Use (or Enter).",
+  "Address, e.g. timer1": "The component's Talk to me Address in TD: empty there means its own name.",
+  "New parameter, e.g. active": "A parameter the component does not have yet: TD makes it for you when you add the control.",
+};
+const tip = document.createElement("div"); tip.id = "tip"; document.body.appendChild(tip);
+function showTip(i) {
+  const text = HINTS[i.placeholder] || (i.value ? (i.scrollWidth > i.clientWidth ? i.value : "") : i.placeholder);
+  if (!text) return hideTip();
+  tip.textContent = text; tip.classList.add("show");
+  const r = i.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(r.left, innerWidth - 328)) + "px"; tip.style.top = r.bottom + 4 + "px";
+}
+function hideTip() { tip.classList.remove("show"); }
+document.addEventListener("mouseover", (e) => { const i = e.target.closest && e.target.closest("input[placeholder], textarea[placeholder]");
+  if (i) showTip(i); else if (!(document.activeElement && document.activeElement.matches && document.activeElement.matches("input[placeholder]"))) hideTip(); });
+document.addEventListener("focusin", (e) => { if (e.target.matches("input[placeholder], textarea[placeholder]")) showTip(e.target); });
+document.addEventListener("focusout", hideTip);
+// Nodes and controls: their title (help text from TD, addresses, descriptions) shows in the same pop-up
+let tipT = null, tipEl = null;
+document.addEventListener("mouseover", (e) => {
+  const el = e.target.closest && e.target.closest("[title], [data-tip]");
+  if (!el || el.matches("input, textarea")) return;
+  if (el.title) { el.dataset.tip = el.title; el.removeAttribute("title"); }
+  if (el === tipEl) return;
+  tipEl = el; clearTimeout(tipT);
+  tipT = setTimeout(() => { if (tipEl !== el) return; tip.textContent = el.dataset.tip; tip.classList.add("show");
+    const r = el.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(r.left, innerWidth - 328)) + "px";
+    tip.style.top = (r.bottom + 4 + 60 > innerHeight ? r.top - tip.offsetHeight - 4 : r.bottom + 4) + "px"; }, 350);
+});
+document.addEventListener("mouseout", (e) => { if (tipEl && !tipEl.contains(e.relatedTarget)) { tipEl = null; clearTimeout(tipT); if (!document.activeElement.matches("input[placeholder]")) hideTip(); } });
+document.addEventListener("scroll", hideTip, true);
+
+// ---------------- loading from the hub ----------------
+function hubStatus(ok, text) { hubOk = ok; $("#hubState").innerHTML = `<span class="ldot ${ok ? "on" : ""}"></span>${esc(text)}`; }
+let lastSig = "";
+async function loadTargets() {
+  try {
+    const [ping, st] = await Promise.all([call("/ping"), call("/state")]);
+    live = ping.targets || []; states = st.state || {};
+    hubStatus(true, live.length ? `${live.length} live` : "hub ok, none live");
+    const sig = JSON.stringify([live, states]);
+    if (sig !== lastSig) { lastSig = sig; refreshViews(true); }
+  } catch (e) {
+    if (e.auth) return authFailed(e.message);
+    hubStatus(false, "hub unreachable");
+  }
+}
+async function loadCommands() {
+  try { const { commands:c = {} } = await call("/commands"); commands = Object.values(c); refreshViews(); }
+  catch (e) { if (e.auth) return authFailed(e.message); toast("Could not load phrases."); }
+}
+async function loadNotes() {
+  try { const r = await call("/notes"); notes = r.notes || []; if (!$("[data-view=notes]").hidden) renderNotes(); }
+  catch (e) { if (e.auth) return authFailed(e.message); }
+}
+let lastSchema = "";
+// Redraw what is on screen. Live state only touches headings, so a slider being dragged is not rebuilt.
+function refreshViews(stateOnly) {
+  const page = currentPage();
+  if (page === "live") {
+    const schema = JSON.stringify(Object.entries(states).map(([k, s]) => [k, s && s.comps]));
+    const schemaSame = schema === lastSchema; lastSchema = schema;
+    if (stateOnly && schemaSame && $("#targets .target") && model().length === $$("#targets > .target").length) {
+      tdSync();
+      model().forEach((t) => { const d = $(`#targets > [data-fold-id="t:${CSS.escape(t.name)}"]`); if (!d) return;
+        d.classList.toggle("offline", !t.live); $(".ldot", d).classList.toggle("on", t.live); $(".meta", d).textContent = targetMeta(t); });
+    } else renderLive();
+  }
+  if (page === "notes") renderNotes();
+  if (page === "hub") renderHub();
+  if (page === "build" && !stateOnly) renderFlow();
+}
+
+// ---------------- setup ----------------
+function authFailed(msg) { closeLive(); hubStatus(false, "token wrong"); toast(msg); showSetup(); }
+function showSetup() {
+  clearInterval(poll); document.body.classList.add("no-token");
+  $$("[data-view]").forEach((s) => (s.hidden = s.dataset.view !== "setup"));
+  $("#hubUrl").value = hub; $("#roomName").value = room === "lab" ? "" : room;
+}
+let poll;
+function start() {
+  document.body.classList.remove("no-token"); renderRoomMenu();
+  go(location.hash.slice(1).split("/")[0] || "live");
+  me = { role:"room" }; loadMe();
+  loadTargets(); loadCommands(); loadNotes(); openLive();
+  clearInterval(poll); poll = setInterval(() => { if (!document.hidden) loadTargets(); }, 3000);
+  clearInterval(ticker); ticker = setInterval(() => { if (!document.hidden) tdSync(); }, 250);
+}
+let ticker;
+$("#saveSetup").onclick = () => {
+  hub = $("#hubUrl").value.trim() || DEFAULT_HUB; token = $("#token").value.trim();
+  const r = $("#roomName").value.trim().toLowerCase() || "lab";
+  if (!ROOM_RE.test(r)) return toast("A room name is 2 to 32 lowercase letters, digits or dashes.");
+  if (!token) return toast("Paste the hub token or the room key first.");
+  closeLive(); room = r; rooms[room] = token; saveRooms();
+  raw.set("ttm.hub", hub); $("#token").value = ""; resetRoomData(); start();
+};
+$("#forget").onclick = () => {
+  closeLive(); delete rooms[room]; token = "";
+  const next = Object.keys(rooms)[0];
+  if (next) { room = next; token = rooms[next]; saveRooms(); resetRoomData(); start(); toast("Forgot that room on this device."); }
+  else { saveRooms(); hubStatus(false, "not set up"); renderRoomMenu(); showSetup(); }
+};
+// ---------------- rooms ----------------
+function resetRoomData() { states = {}; live = []; commands = []; notes = []; lastSig = ""; lastSchema = ""; for (const k in inner) delete inner[k]; draft = {}; }
+function switchRoom(r) {
+  if (!rooms[r] || r === room) return;
+  closeLive(); room = r; token = rooms[r]; saveRooms(); resetRoomData();
+  $("#roomMenu").open = false; start(); toast(`Room ${r}.`);
+}
+function renderRoomMenu() {
+  $("#roomTb").textContent = room;
+  $("#roomList").innerHTML = Object.keys(rooms).sort().map((r) => `<button data-room="${esc(r)}"${r === room ? ' style="font-weight:700"' : ""}>${esc(r)}</button>`).join("")
+    + `<hr><button id="roomAdd">Add a room…</button>`;
+  $$("#roomList [data-room]").forEach((b) => (b.onclick = () => switchRoom(b.dataset.room)));
+  $("#roomAdd").onclick = () => { $("#roomMenu").open = false; closeLive(); showSetup(); $("#roomName").value = ""; $("#roomName").focus(); };
+}
+const joinLink = (r, k) => location.origin + location.pathname + "#join=" + r + ":" + k;
+// Show a new key once: a join link, a QR code and the key itself (for TD). Used for rooms and member keys.
+function showKeyOnce(el, { title, r, key, td }) {
+  const link = joinLink(r, key);
+  el.innerHTML = `<p class="page-note">${title} The key is shown only now: share the link or the code, then close this.</p>
+    ${(() => { try { return `<div class="qr">${qrSvg(link)}</div>`; } catch { return `<p class="page-note">The link is too long for a code here; copy it instead.</p>`; } })()}
+    <label class="field"><span>Join link: opens the page ${r === "lab" ? "in the lab" : "in room " + esc(r)} on any device</span><input readonly value="${esc(link)}" data-k="link"></label>
+    <label class="field"><span>${esc(td)}</span><input readonly class="mono" value="${esc(key)}"></label>
+    <div class="actions"><button class="act" data-k="copy">Copy link</button>${r !== "lab" ? `<button class="act" data-k="use">Use it on this device too</button>` : ""}<button class="act" data-k="done">Done, hide the key</button></div>`;
+  $("[data-k=copy]", el).onclick = async () => { try { await navigator.clipboard.writeText(link); toast("Link copied."); } catch { $("[data-k=link]", el).select(); } };
+  const use = $("[data-k=use]", el);
+  if (use) use.onclick = () => { rooms[r] = key; saveRooms(); renderRoomMenu(); toast(`${r} added to this device's rooms.`); };
+  $("[data-k=done]", el).onclick = () => { el.innerHTML = ""; };
+}
+async function renderRooms() {
+  const sec = $("#roomsSec"); sec.hidden = room !== "lab" || me.role === "room";
+  $("#roomShown").textContent = room;
+  if (sec.hidden) return;
+  try {
+    const r = await call("/rooms");
+    if (!r.ok) { sec.hidden = true; return; }
+    roomsSeen = r.rooms; renderMap();
+    $("#roomsNote").textContent = "A room is a hub of its own, with its own targets, phrases and key, apart from the lab."
+      + (isAdmin() ? " All rooms, with who made them." : ` ${r.rooms.length} of ${r.max} rooms used.`);
+    $("#roomForm").hidden = !isAdmin() && r.rooms.length >= r.max;
+    $("#roomsList").innerHTML = r.rooms.length ? r.rooms.map((x) => `<div><time>made ${esc(clock(x.created))}${isAdmin() ? " by " + esc(byName(x)) : ""}${x.lastUsed ? " · last used " + esc(clock(new Date(x.lastUsed).toISOString())) : " · not used yet"}</time>${esc(x.name)} · <button class="act" data-reset="${esc(x.name)}" style="min-height:0;padding:0">New key</button> · <button class="act" data-del="${esc(x.name)}" style="min-height:0;padding:0">Remove</button></div>`).join("")
+      : `<div class="mute">No rooms yet.</div>`;
+    $$("#roomsList [data-del]").forEach((b) => (b.onclick = async () => {
+      const n = b.dataset.del;
+      if (!confirm(`Remove room ${n}? Its phrases, notes and key are gone for good, and everyone in it is disconnected.`)) return;
+      const d = await call("/rooms", "DELETE", { name:n }); toast(d.msg || (d.ok ? "Removed." : "Not removed."));
+      if (d.ok && rooms[n]) { delete rooms[n]; saveRooms(); renderRoomMenu(); }
+      renderRooms();
+    }));
+    $$("#roomsList [data-reset]").forEach((b) => (b.onclick = async () => {
+      const n = b.dataset.reset;
+      if (!confirm(`Make a new key for room ${n}? The old key stops working at once and everyone in the room is disconnected until they use the new one.`)) return;
+      const d = await call("/rooms/reset", "POST", { name:n });
+      if (!d.ok) return toast(d.msg || "No new key.");
+      if (rooms[n]) { rooms[n] = d.key; saveRooms(); }
+      showKeyOnce($("#roomMade"), { title:`Room <b>${esc(n)}</b> has a new key.`, r:n, key:d.key, td:`Key, for TD (talk_to_me: Room ${n}, Hub Token)` });
+    }));
+  } catch (e) { if (e.auth) authFailed(e.message); }
+}
+// Lab keys. Admin: make, rename, reset, remove member keys. Member: see its own name, renew its key.
+async function renderKeys() {
+  const sec = $("#keysSec"); sec.hidden = room !== "lab" || me.role === "room";
+  if (sec.hidden) return;
+  $("#keyForm").hidden = !isAdmin();
+  if (!isAdmin()) {
+    $("#keysTitle").textContent = "My key";
+    $("#keysNote").textContent = "The key this device uses. Renew it if someone else may have seen it: this device moves to the new key, others still on the old one are disconnected.";
+    $("#keysList").innerHTML = `<div><time>Name</time>${esc(me.name || "")} · <button class="act" id="keyRenew" style="min-height:0;padding:0">Renew my key</button></div>`;
+    $("#keyRenew").onclick = async () => {
+      if (!confirm("Make a new key for yourself? The old one stops working at once, also on your other devices.")) return;
+      const d = await call("/keys/renew", "POST", {});
+      if (!d.ok) return toast(d.msg || "Not renewed.");
+      rooms.lab = d.key; token = d.key; saveRooms(); closeLive(); openLive();
+      showKeyOnce($("#keyMade"), { title:"Your new key is in use on this device.", r:"lab", key:d.key, td:"Key, for TD (talk_to_me: Room lab, Hub Token)" });
+    };
+    return;
+  }
+  $("#keysTitle").textContent = "Keys";
+  $("#keysNote").textContent = "One key per person or device. Each can be renamed, renewed or removed on its own; what someone made stays when their key goes.";
+  try {
+    const r = await call("/keys");
+    if (!r.ok) { sec.hidden = true; return; }
+    $("#keysList").innerHTML = r.keys.length ? r.keys.sort((a, b) => a.name.localeCompare(b.name)).map((k) => `<div><time>made ${esc(clock(k.created))}${k.lastUsed ? " · last used " + esc(clock(new Date(k.lastUsed).toISOString())) : " · not used yet"}</time>${esc(k.name)} · <button class="act" data-ren="${esc(k.id)}" style="min-height:0;padding:0">Rename</button> · <button class="act" data-kreset="${esc(k.id)}" style="min-height:0;padding:0">New key</button> · <button class="act" data-kdel="${esc(k.id)}" style="min-height:0;padding:0">Remove</button></div>`).join("")
+      : `<div class="mute">No member keys yet.</div>`;
+    const nameOf = (id) => (r.keys.find((k) => k.id === id) || {}).name || "";
+    $$("#keysList [data-ren]").forEach((b) => (b.onclick = async () => {
+      const name = prompt("New name", nameOf(b.dataset.ren)); if (!name) return;
+      const d = await call("/keys", "PATCH", { id:b.dataset.ren, name }); toast(d.ok ? "Renamed." : d.msg || "Not renamed."); renderKeys();
+    }));
+    $$("#keysList [data-kreset]").forEach((b) => (b.onclick = async () => {
+      const n = nameOf(b.dataset.kreset);
+      if (!confirm(`Make a new key for ${n}? The old one stops working at once and their devices are disconnected.`)) return;
+      const d = await call("/keys/reset", "POST", { id:b.dataset.kreset });
+      if (!d.ok) return toast(d.msg || "No new key.");
+      showKeyOnce($("#keyMade"), { title:`New key for <b>${esc(n)}</b>.`, r:"lab", key:d.key, td:"Key, for TD (talk_to_me: Room lab, Hub Token)" });
+      renderKeys();
+    }));
+    $$("#keysList [data-kdel]").forEach((b) => (b.onclick = async () => {
+      const n = nameOf(b.dataset.kdel);
+      if (!confirm(`Remove the key for ${n}? It stops working at once. Their phrases and rooms stay.`)) return;
+      const d = await call("/keys", "DELETE", { id:b.dataset.kdel }); toast(d.msg || (d.ok ? "Removed." : "Not removed.")); renderKeys();
+    }));
+  } catch (e) { if (e.auth) authFailed(e.message); }
+}
+$("#keyForm").onsubmit = async (e) => {
+  e.preventDefault(); const name = $("#keyNew").value.trim();
+  if (!name) return toast("Give the key a name, e.g. Anna's phone.");
+  try {
+    const d = await call("/keys", "POST", { name });
+    if (!d.ok) return toast(d.msg || "Not made.");
+    showKeyOnce($("#keyMade"), { title:`Key for <b>${esc(d.name)}</b> is made.`, r:"lab", key:d.key, td:"Key, for TD (talk_to_me: Room lab, Hub Token)" });
+    $("#keyNew").value = ""; renderKeys();
+  } catch (err) { err.auth ? authFailed(err.message) : toast("Hub unreachable."); }
+};
+$("#roomForm").onsubmit = async (e) => {
+  e.preventDefault(); const name = $("#roomNew").value.trim().toLowerCase();
+  if (!ROOM_RE.test(name) || name === "lab") return toast("A room name is 2 to 32 lowercase letters, digits or dashes, and not lab.");
+  try {
+    const r = await call("/rooms", "POST", { name });
+    if (!r.ok) return toast(r.msg || r.error || "Not made.");
+    showKeyOnce($("#roomMade"), { title:`Room <b>${esc(r.room)}</b> is made.`, r:r.room, key:r.key, td:`Key, for TD (talk_to_me: Room ${r.room}, Hub Token)` });
+    $("#roomNew").value = ""; renderRooms();
+  } catch (err) { err.auth ? authFailed(err.message) : toast("Hub unreachable."); }
+};
+// ---------------- QR code (byte mode, error level L, versions 1 to 6: up to 134 characters) ----------------
+function qrMatrix(text) {
+  const data = [...new TextEncoder().encode(text)];
+  const V = [null, [26, 7, 1], [44, 10, 1], [70, 15, 1], [100, 20, 1], [134, 26, 1], [172, 18, 2]];   // total codewords, EC per block, blocks
+  let ver = 1;
+  while (ver <= 6 && V[ver][0] - V[ver][1] * V[ver][2] - 2 < data.length) ver++;
+  if (ver > 6) throw new Error("text too long for this QR code");
+  const [total, ecLen, nb] = V[ver], dataCw = total - ecLen * nb, size = ver * 4 + 17;
+  const bits = [], put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >>> i) & 1); };
+  put(4, 4); put(data.length, 8); data.forEach((b) => put(b, 8));
+  put(0, Math.min(4, dataCw * 8 - bits.length)); while (bits.length % 8) bits.push(0);
+  const cw = []; for (let i = 0; i < bits.length; i += 8) cw.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
+  for (let pad = 0xEC; cw.length < dataCw; pad ^= 0xEC ^ 0x11) cw.push(pad);
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 0xFF; };
+  const div = new Array(ecLen).fill(0); div[ecLen - 1] = 1;
+  for (let i = 0, root = 1; i < ecLen; i++) { for (let j = 0; j < ecLen; j++) { div[j] = mul(div[j], root); if (j + 1 < ecLen) div[j] ^= div[j + 1]; } root = mul(root, 2); }
+  const ecc = (blk) => { const r = new Array(ecLen).fill(0); blk.forEach((b) => { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => (r[i] ^= mul(c, f))); }); return r; };
+  const per = dataCw / nb, blocks = [], ecs = [];
+  for (let b = 0; b < nb; b++) { blocks.push(cw.slice(b * per, (b + 1) * per)); ecs.push(ecc(blocks[b])); }
+  const all = [];
+  for (let i = 0; i < per; i++) blocks.forEach((bl) => all.push(bl[i]));
+  for (let i = 0; i < ecLen; i++) ecs.forEach((e) => all.push(e[i]));
+  const m = [...Array(size)].map(() => new Array(size).fill(false)), fn = [...Array(size)].map(() => new Array(size).fill(false));
+  const setF = (x, y, d) => { m[y][x] = d; fn[y][x] = true; };
+  for (let i = 0; i < size; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+  [[3, 3], [size - 4, 3], [3, size - 4]].forEach(([cx, cy]) => {
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy));
+      if (x >= 0 && x < size && y >= 0 && y < size) setF(x, y, d !== 2 && d !== 4); } });
+  if (ver > 1) { const a = size - 7; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) setF(a + dx, a + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+  const mask = 0, fdata = (1 << 3) | mask; let rem = fdata;
+  for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+  const fb = ((fdata << 10) | rem) ^ 0x5412, bit = (i) => ((fb >>> i) & 1) === 1;
+  for (let i = 0; i <= 5; i++) setF(8, i, bit(i));
+  setF(8, 7, bit(6)); setF(8, 8, bit(7)); setF(7, 8, bit(8));
+  for (let i = 9; i < 15; i++) setF(14 - i, 8, bit(i));
+  for (let i = 0; i < 8; i++) setF(size - 1 - i, 8, bit(i));
+  for (let i = 8; i < 15; i++) setF(8, size - 15 + i, bit(i));
+  setF(8, size - 8, true);
+  let k = 0;
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let v = 0; v < size; v++) for (let j = 0; j < 2; j++) {
+      const x = right - j, y = ((right + 1) & 2) === 0 ? size - 1 - v : v;
+      if (!fn[y][x] && k < all.length * 8) { m[y][x] = ((all[k >>> 3] >>> (7 - (k & 7))) & 1) === 1; k++; }
+    }
+  }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && (x + y) % 2 === 0) m[y][x] = !m[y][x];
+  return m;
+}
+function qrSvg(text) {
+  const m = qrMatrix(text), n = m.length + 8; let d = "";
+  m.forEach((row, y) => row.forEach((on, x) => { if (on) d += `M${x + 4} ${y + 4}h1v1h-1z`; }));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="QR code for the join link"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && token) { loadTargets(); loadCommands(); loadNotes(); openLive(); } });
+
+// ---------------- toolbar ----------------
+const currentPage = () => ($$("[data-view]").find((s) => !s.hidden) || {}).dataset?.view;
+function go(page) {
+  if (!["live", "build", "notes", "hub", "ideas"].includes(page)) page = "live";
+  $$("[data-view]").forEach((s) => (s.hidden = s.dataset.view !== page));
+  $$(".tb[data-page]").forEach((b) => b.classList.toggle("is-active", b.dataset.page === page));
+  if (page === "live") renderLive(); if (page === "build") renderFlow(); if (page === "notes") renderNotes(); if (page === "hub") renderHub();
+  scrollTo(0, 0);
+}
+$$(".tb[data-page]").forEach((b) => (b.onclick = () => go(b.dataset.page)));
+$$("details.menu").forEach((d) => d.addEventListener("toggle", () => {
+  if (!d.open) return; $$("details.menu").forEach((o) => o !== d && (o.open = false));
+  const r = d.querySelector("summary").getBoundingClientRect(), p = d.querySelector(".menu-panel"); p.style.left = Math.min(r.left, innerWidth - 220) + "px"; p.style.top = r.bottom + "px";
+}));
+document.addEventListener("click", (e) => { if (!e.target.closest("details.menu")) $$("details.menu").forEach((d) => (d.open = false)); });
+$$("[data-fold]").forEach((b) => (b.onclick = () => {
+  const m = b.dataset.fold;
+  $$(`[data-view=${currentPage()}] details.fold`).forEach((d) => { const isT = d.classList.contains("target"); d.open = m === "open" ? true : m === "close" ? false : isT || d.classList.contains("cat"); });
+}));
+$("#densityBtn").onclick = () => { const on = document.body.classList.toggle("density-compact"); $("#densityBtn").textContent = on ? "Comfortable controls" : "Compact controls"; store.set("compact", on); };
+if (store.get("compact", false)) { document.body.classList.add("density-compact"); $("#densityBtn").textContent = "Comfortable controls"; }
+// Edit mode: back to TD's default for every setting shown, on live targets (asks first)
+$("#resetValues").onclick = async () => {
+  const sends = [];
+  model().filter((t) => t.live).forEach((t) => t.comps.forEach((c) => ((c.td || {}).pars || []).forEach((p) => {
+    if (p.ro || p.s === "pulse" || p.def === undefined || p.link || p.ref) return;
+    sends.push([t.name, `/${c.id}/${p.n}`, p.def, p.s === "toggle" ? "toggle" : p.s === "menu" || p.s === "strmenu" ? "menu" : p.s === "str" ? "text" : "slider"]);
+  })));
+  if (!sends.length) return toast("Nothing to reset: no live target reports defaults.");
+  if (!confirm(`Set ${sends.length} settings back to their defaults in TD? This changes the running show.`)) return;
+  for (const [target, addr, v, kind] of sends) await call("/command", "POST", { target, address:addr, args:[typeof v === "boolean" ? (v ? 1 : 0) : v], kind }).catch(() => {});
+  toast(`${sends.length} settings back to default.`); setTimeout(loadTargets, 400);
+};
+$("#resetAdded").onclick = () => {
+  const n = layout.controls.length;
+  if (!n) return toast("No controls were added on this device.");
+  if (!confirm(`Remove all ${n} controls added on this device? Phrases on the hub and parameters in TD stay.`)) return;
+  layout.controls = []; saveLayout(); renderLive(); toast(`${n} added controls removed.`);
+};
+$("#editBtn").onclick = () => { const on = document.body.classList.toggle("edit-on"); $("#editBtn").textContent = on ? "Done" : "Edit"; if (on && currentPage() !== "live") go("live"); };
+// Day or night: the head script already chose (saved choice, else local time); the button saves a choice
+function setTheme(day, save) { const h = document.documentElement; h.classList.toggle("theme-day", day); h.classList.toggle("theme-night", !day); $("#themeBtn").textContent = day ? "Night" : "Day";
+  $('meta[name="theme-color"]').content = day ? "#ffffff" : "#000000"; if (save) store.set("theme", day ? "day" : "night"); }
+$("#themeBtn").onclick = () => setTheme(!document.documentElement.classList.contains("theme-day"), true);
+setTheme(document.documentElement.classList.contains("theme-day"), false);
+// group filter, as the catalogue's colour groups
+const hiddenGroups = new Set();
+$("#groupFilter").innerHTML = Object.entries(GROUPS).map(([k, v]) => `<label><input type="checkbox" checked data-g="${k}" style="accent-color:var(--g-${k})"><span style="color:var(--g-${k})">●</span>${v}</label>`).join("");
+$$("#groupFilter input").forEach((i) => (i.onchange = () => { i.checked ? hiddenGroups.delete(i.dataset.g) : hiddenGroups.add(i.dataset.g); applyFilters(); }));
+$("#search").oninput = applyFilters;
+function applyFilters() {
+  const q = $("#search").value.trim().toLowerCase();
+  $$("#targets .comp").forEach((box) => {
+    // a component name match shows all its controls; otherwise only the controls that match
+    const nameHit = !q || box.dataset.id.toLowerCase().includes(q);
+    let any = false;
+    $$(".ctl", box).forEach((r) => { r.hidden = !nameHit && !(r.dataset.search || "").toLowerCase().includes(q); any ||= !r.hidden; });
+    box.hidden = hiddenGroups.has(box.dataset.group) || (!any && !!q);
+    if (q && !box.hidden) $("details", box).open = true;
+  });
+}
+
+// #build/<target>/<component>/<parameter>, #notes, #hub: open a page directly
+(function fromHash() {
+  const [page, tg, cp, pr] = location.hash.slice(1).split("/").map(decodeURIComponent);
+  if (page === "build" && tg) draft = { target:tg, comp:cp || undefined, par:pr || undefined };
+})();
+if (token) start(); else showSetup();
+</script>
+<script>
+// ---------- Ideas page mockups (prototype only) ----------
+(function () {
+  const $ = (s) => document.querySelector(s);
+  // stage mode
+  const cues = ["Open", "To B", "Title", "End"]; let ci = 1;
+  const stage = () => { $("#mStage .now").textContent = `Cue ${ci + 1} · ${cues[ci]}`; $("#mStage .next").innerHTML = ci + 1 < cues.length ? `next: <b>${ci + 2} · ${cues[ci + 1]}</b>` : "last cue"; };
+  $("#mGo").onclick = () => { ci = Math.min(cues.length - 1, ci + 1); stage(); };
+  $("#mPanic").onclick = () => { const p = $("#mPanic"); const on = p.textContent === "PANIC"; p.textContent = on ? "PANIC ON · tap to release" : "PANIC"; $("#mStage").style.background = on ? "#3a0008" : "#000"; };
+  stage();
+  // timeline
+  const lane = $("#mLane"), at = [0, 18, 42, 80];
+  lane.innerHTML = cues.map((c, i) => `<span class="cue" style="left:${at[i]}%">${i + 1} ${c}</span>`).join("") + [0, 30, 60, 90].map((s, i) => `<span class="t" style="left:${i * 33}%">${s} s</span>`).join("") + `<span class="ph" id="mPh"></span>`;
+  let ph = 0; setInterval(() => { ph = (ph + 0.4) % 100; $("#mPh").style.left = ph + "%"; }, 50);
+  // sparkline
+  const pts = Array.from({ length: 60 }, () => 60);
+  setInterval(() => { pts.shift(); pts.push(Math.random() < 0.06 ? 38 + Math.random() * 12 : 58 + Math.random() * 2); $("#mSp").setAttribute("points", pts.map((v, i) => `${i * 5},${80 - (v / 60) * 70}`).join(" ")); $("#mSpV").textContent = Math.round(pts[59]); }, 500);
+  // meters
+  const mm = $("#mMeter"); mm.innerHTML = "<i></i>".repeat(16);
+  setInterval(() => [...mm.children].forEach((b, i) => (b.style.height = Math.max(4, (Math.sin(Date.now() / 300 + i * 0.6) * 0.4 + 0.5) * (100 - i * 3) * (0.7 + Math.random() * 0.3)) + "px")), 120);
+  // thumbnails
+  const paint = (id, f) => { const c = $(id); c.width = 160; c.height = 90; const g = c.getContext("2d"); setInterval(() => f(g, Date.now() / 1000), 100); };
+  paint("#mThA", (g, t) => { const gr = g.createLinearGradient(0, 0, 160, 90); gr.addColorStop(0, `hsl(${(t * 40) % 360},80%,50%)`); gr.addColorStop(1, "#000"); g.fillStyle = gr; g.fillRect(0, 0, 160, 90); g.fillStyle = "#fff"; g.font = "bold 48px Arial"; g.fillText(Math.sin(t) > 0 ? "A" : "B", 62, 64); });
+  paint("#mThB", (g, t) => { g.fillStyle = "#000"; g.fillRect(0, 0, 160, 90); g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 2); g.fillStyle = "#fff"; g.font = "16px Arial"; g.fillText("Welcome", 46, 50); g.globalAlpha = 1; });
+  // room plan
+  const room = $("#mRoom");
+  room.innerHTML = `<rect x="20" y="20" width="260" height="160" fill="none" stroke="currentColor"/>
+    <rect x="20" y="16" width="260" height="4" fill="var(--g-video)"/><rect x="16" y="20" width="4" height="160" fill="var(--g-video)"/>
+    ${[[30, 30], [270, 30], [30, 170], [270, 170], [150, 25]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="var(--g-sound)"/>`).join("")}
+    <circle id="mVisitor" cx="110" cy="120" r="6" fill="var(--g-sensing)"/>
+    <g id="mObj" style="cursor:grab"><circle cx="190" cy="90" r="10" fill="var(--g-spatial)"/><text x="204" y="94" font-size="10" fill="currentColor">virtual_object</text></g>
+    <text x="24" y="196" font-size="9" fill="var(--mute)">walls · speakers · visitor · drag the object</text>`;
+  let drag = false; const obj = $("#mObj");
+  obj.addEventListener("pointerdown", (e) => { drag = true; obj.setPointerCapture(e.pointerId); });
+  obj.addEventListener("pointerup", () => (drag = false));
+  obj.addEventListener("pointermove", (e) => { if (!drag) return; const r = room.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * 300, y = (e.clientY - r.top) / r.height * 200;
+    obj.setAttribute("transform", `translate(${Math.max(20, Math.min(280, x)) - 190},${Math.max(20, Math.min(180, y)) - 90})`); });
+  setInterval(() => { const t = Date.now() / 2000; $("#mVisitor").setAttribute("cx", 150 + Math.cos(t) * 80); $("#mVisitor").setAttribute("cy", 100 + Math.sin(t * 1.3) * 50); }, 60);
+  // XY pad
+  const xy = $("#mXY"), d = $("#mXYd");
+  const mv = (e) => { const r = xy.getBoundingClientRect(); const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    d.style.left = x * 100 + "%"; d.style.top = y * 100 + "%"; $("#mXYr").textContent = `x ${x.toFixed(2)} · y ${(1 - y).toFixed(2)}`; };
+  xy.addEventListener("pointerdown", (e) => { xy.setPointerCapture(e.pointerId); mv(e); xy.onpointermove = mv; });
+  xy.addEventListener("pointerup", () => (xy.onpointermove = null));
+  // presence
+  setInterval(() => { const v = 20 + Math.random() * 60 + "%"; $("#mPk").style.left = v; $("#mPt").style.left = v; }, 1400);
+  // layers
+  const LV = { Perform:"<b>Pinned</b>: go · back · panic · blackout<br>Stage mode button", Operate:"<b>Live</b> as now: every component, every setting", Build:"<b>New control</b>, <b>Edit</b>, <b>Hub</b> (keys, rooms, map)" };
+  const seg = $("#mSeg"); const setL = (n) => { [...seg.children].forEach((b) => b.classList.toggle("on", b.textContent === n)); $("#mLv").innerHTML = LV[n]; };
+  [...seg.children].forEach((b) => (b.onclick = () => setL(b.textContent))); setL("Perform");
+})();
+</script>
+</body>
+</html>
