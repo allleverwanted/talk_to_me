@@ -318,6 +318,12 @@ th { color:var(--mute); font-size:12px; }
   padding:10px 14px; font-size:14px; opacity:0; transition:opacity .18s ease-out; pointer-events:none; max-width:92vw; }
 #toast.show { opacity:1; }
 @media (pointer:coarse) { .toolbar::before, .menu-panel, #toast { -webkit-backdrop-filter:none; backdrop-filter:none; } .toolbar::before, .menu-panel, #toast { background:var(--bg); } }
+/* no scroll bars anywhere (scrolling still works: wheel, touch, keys) */
+html, body, .log, .map, .toolbar, .menu-panel { scrollbar-width:none; }
+::-webkit-scrollbar { display:none; width:0; height:0; }
+/* content fades lightly over the last 28 px before it goes under the bottom edge of the window */
+body::after { content:""; position:fixed; left:0; right:0; bottom:0; height:calc(28px + env(safe-area-inset-bottom)); z-index:90;
+  pointer-events:none; background:linear-gradient(to bottom, transparent, var(--bg) 85%); opacity:.85; }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 </style>
 </head>
